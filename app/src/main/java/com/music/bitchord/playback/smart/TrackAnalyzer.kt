@@ -87,29 +87,6 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         // beat model that found nothing went unnoticed.
         AnalysisLog.install { message, error -> Log.w(TAG, message, error) }
         AutomixModels.install(context)
-        sourceResolutionScope.launch {
-            combine(AppSettings.automixModelProfile, AutomixModels.state) { profile, state ->
-                profile to state
-            }.collect { (profile, state) ->
-                if (profile == AutomixModelProfile.HIGH_PRECISION_FP16 && state == AutomixModels.State.Ready) {
-                    val toUpgrade = resultProfiles.entries
-                        .filter { it.value != AutomixModelProfile.HIGH_PRECISION_FP16 }
-                        .map { it.key }
-                    if (toUpgrade.isNotEmpty()) {
-                        for (id in toUpgrade) {
-                            results.remove(id)
-                            resultProfiles.remove(id)
-                            restoreAttempted.remove(id)
-                            provisional.remove(id)
-                        }
-                        triedRenditions.clear()
-                        headAttempts.clear()
-                        headSkipLogged.clear()
-                        Log.i(TAG, "Cleared ${toUpgrade.size} INT8 analysis entries for FP16 upgrade")
-                    }
-                }
-            }
-        }
     }
 
     /**
@@ -253,6 +230,32 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         Thread(runnable, "bitchord-smart-analysis").apply {
             isDaemon = true
             priority = Thread.NORM_PRIORITY
+        }
+    }
+
+    init {
+        sourceResolutionScope.launch {
+            combine(AppSettings.automixModelProfile, AutomixModels.state) { profile, state ->
+                profile to state
+            }.collect { (profile, state) ->
+                if (profile == AutomixModelProfile.HIGH_PRECISION_FP16 && state == AutomixModels.State.Ready) {
+                    val toUpgrade = resultProfiles.entries
+                        .filter { it.value != AutomixModelProfile.HIGH_PRECISION_FP16 }
+                        .map { it.key }
+                    if (toUpgrade.isNotEmpty()) {
+                        for (id in toUpgrade) {
+                            results.remove(id)
+                            resultProfiles.remove(id)
+                            restoreAttempted.remove(id)
+                            provisional.remove(id)
+                        }
+                        triedRenditions.clear()
+                        headAttempts.clear()
+                        headSkipLogged.clear()
+                        Log.i(TAG, "Cleared ${toUpgrade.size} INT8 analysis entries for FP16 upgrade")
+                    }
+                }
+            }
         }
     }
 
