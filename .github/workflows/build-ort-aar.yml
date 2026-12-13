@@ -1,6 +1,8 @@
 name: Build ONNX Runtime Automix AAR
 
 on:
+  push:
+    branches: [feat/automix-hq-models]
   workflow_dispatch:
 
 jobs:
