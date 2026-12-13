@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.MediaDataSource
 import android.net.Uri
 import android.util.Log
+import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.playback.AudioCache
 import com.music.bitchord.playback.smart.AudioDecoder
 import com.music.bitchord.playback.smart.AutomixModels
@@ -16,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -34,14 +36,32 @@ class KaraokeMasks(context: Context) {
 
     private val resolver = context.applicationContext.contentResolver
     private val tracker = VocalTracker(
-        modelPath = { AutomixModels.path(AutomixModels.VOCALS) },
+        modelPath = { AutomixModels.path(AutomixModels.Role.VOCALS) },
         // One thread: the phone runs a window at 76x real time on it, and more were slower.
         inferenceThreads = { 1 },
     )
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+    private val observerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var order: List<Pair<String, TrackMasks>> = emptyList()
     private var job: Job? = null
+    @Volatile private var lastObservedModelPath: String? = null
+
+    init {
+        observerScope.launch {
+            combine(AppSettings.automixModelProfile, AutomixModels.state) { profile, state ->
+                profile to state
+            }.collect {
+                val resolvedPath = runCatching { AutomixModels.path(AutomixModels.Role.VOCALS) }.getOrNull()
+                val previousPath = lastObservedModelPath
+                lastObservedModelPath = resolvedPath
+                if (resolvedPath != null && previousPath != null && resolvedPath != previousPath) {
+                    val active = synchronized(this@KaraokeMasks) { order.map { it.second } }
+                    active.forEach(TrackMasks::invalidate)
+                }
+            }
+        }
+    }
 
     /** True while the vocal model is still downloading. */
     @Volatile var awaitingModel = false
@@ -71,12 +91,13 @@ class KaraokeMasks(context: Context) {
         job?.cancel()
         job = null
         order = emptyList()
+        scope.launch { tracker.release() }
     }
 
     private fun window(item: Item, index: Int): Result {
         val start = index * TrackMasks.STEP_SECONDS
         if (item.durationSeconds > 0 && start >= item.durationSeconds) return Result.PastEnd
-        if (runCatching { AutomixModels.path(AutomixModels.VOCALS) }.isFailure) {
+        if (runCatching { AutomixModels.path(AutomixModels.Role.VOCALS) }.isFailure) {
             // path() has already asked for the download; Karaoke wants it now whatever Automix says.
             awaitingModel = true
             AutomixModels.download()

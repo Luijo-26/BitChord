@@ -437,13 +437,11 @@ dependencies {
     // ---- SMB file shares: pure-Java SMB2/3 client (listing + streaming) ----
     implementation("com.hierynomus:smbj:0.15.0")
 
-    // ---- Automix: on-device beat/downbeat model (Beat This!, MIT-licensed) ----
-    // onnxruntime-android 1.28.0 with libonnxruntime.so rebuilt from the same
-    // tag holding only the operators Automix's two models use: ~25 MB less per
-    // ABI than the published AAR, which carries every operator plus the WebGPU,
-    // NNAPI and XNNPACK providers. Its Java API and JNI library are the official
-    // ones. Rebuilt by native/onnxruntime/build.sh; rerun it when a model changes.
-    implementation(files("libs/onnxruntime-android-1.28.0-automix.aar"))
+    // ---- Automix: on-device beat/downbeat & vocal separation models ----
+    // Official Maven Central artifact (Option A) so both the lightweight INT8
+    // models and the high-precision FP16 models (ai.onnx:LSTM, ConstantOfShape,
+    // Equal, Where) have full CPU operator support without rebuilding a custom AAR.
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
 
     // ---- Casting: Google Cast sender + the route discovery it sits on ----
     // The framework and the router only. media3-cast is left out on purpose:

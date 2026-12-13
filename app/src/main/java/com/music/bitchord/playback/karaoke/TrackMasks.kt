@@ -39,6 +39,13 @@ class TrackMasks(private val compute: (index: Int) -> Result) : KaraokeMaskSourc
     @Volatile var failed = false
         private set
 
+    /** Drops cached windows (e.g., when switching model profile) so upcoming playback recomputes. */
+    fun invalidate() {
+        windows.clear()
+        failed = false
+        lastIndex = Int.MAX_VALUE
+    }
+
     /** Nothing more to compute: every window to the end of the track is done. */
     val ended: Boolean get() = neededIndices().none { it <= lastIndex && !windows.containsKey(it) }
 

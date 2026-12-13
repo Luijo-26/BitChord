@@ -285,6 +285,13 @@
     <string name="automix_mode_balanced_subtitle">2 threads · recommended balance of speed, heat and battery</string>
     <string name="automix_mode_performance">Performance</string>
     <string name="automix_mode_performance_subtitle">4 threads · fastest analysis · higher heat and battery use</string>
+    <string name="automix_model_profile">Automix model profile</string>
+    <string name="automix_model_profile_subtitle">Choose between lightweight size or higher precision for Automix and Karaoke</string>
+    <string name="automix_profile_standard_int8">Standard light (INT8)</string>
+    <string name="automix_profile_standard_int8_subtitle">%1$d MB · lower memory and download size · recommended for most devices</string>
+    <string name="automix_profile_high_fp16">High precision (FP16)</string>
+    <string name="automix_profile_high_fp16_subtitle">%1$d MB · unquantized beat tracking and vocal mask · higher RAM usage</string>
+    <string name="automix_model_profile_warning">The selected profile applies to both Automix and Karaoke. When switching to a profile that is not downloaded yet, any model already on this device continues to run until the download finishes.</string>
     <string name="haptic_feedback">Haptic feedback</string>
     <string name="haptic_feedback_subtitle">Vibrates on controls and when playback pauses, resumes or changes track, on this phone and a paired watch.</string>
     <string name="skip_silence">Skip silence</string>
