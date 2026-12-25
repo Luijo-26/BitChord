@@ -217,6 +217,11 @@
     <string name="automix_performance_subtitle">กำหนดปริมาณ CPU ที่ใช้วิเคราะห์ในพื้นหลัง</string>
     <string name="automix_same_album">มิกซ์เพลงในอัลบั้ม</string>
     <string name="automix_same_album_subtitle">มิกซ์เพลงที่ต่อกันจากอัลบั้มเดียวกันด้วย แทนการเล่นแบบไม่มีช่องว่าง</string>
+    <string name="automix_style">สไตล์การมิกซ์</string>
+    <string name="automix_style_subtitle">อัตโนมัติเป็นค่าเริ่มต้น หรือบังคับใช้สไตล์เดียวเพื่อทดสอบเสียง</string>
+    <string name="automix_style_auto">อัตโนมัติ</string>
+    <string name="automix_style_auto_subtitle">เลือกสไตล์ที่ดีที่สุดสำหรับเพลงแต่ละคู่โดยอัตโนมัติ</string>
+    <string name="automix_style_footer">การบังคับสไตล์จะข้ามการเลือกอัตโนมัติเพื่อการทดสอบ สไตล์ครอสโอเวอร์ที่ใช้สเต็มจำเป็นต้องดาวน์โหลดโมเดลสเต็มหรือเสียงร้องของคาราโอเกะ</string>
     <string name="automix_performance_warning">ประสิทธิภาพที่สูงขึ้นจะวิเคราะห์แทร็กได้เร็วขึ้น แต่อาจใช้แบตเตอรี่มากขึ้นและทำให้เครื่องร้อนขึ้น</string>
     <string name="automix_mode_efficient">ประหยัด</string>
     <string name="automix_mode_efficient_subtitle">1 เธรด · ใช้ความร้อนและแบตเตอรี่น้อยที่สุด · การวิเคราะห์อาจใช้เวลานานขึ้น</string>

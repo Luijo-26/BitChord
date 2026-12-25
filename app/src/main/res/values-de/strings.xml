@@ -895,6 +895,11 @@
     <string name="automix_performance_subtitle">Legt fest, wie viel CPU die Hintergrundanalyse nutzen darf</string>
     <string name="automix_same_album">Albumtitel mixen</string>
     <string name="automix_same_album_subtitle">Auch aufeinanderfolgende Songs desselben Albums überblenden, statt sie lückenlos abzuspielen</string>
+    <string name="automix_style">Mix-Stil</string>
+    <string name="automix_style_subtitle">Standardmäßig automatisch oder einen Stil zum Testen erzwingen</string>
+    <string name="automix_style_auto">Automatisch</string>
+    <string name="automix_style_auto_subtitle">Wählt automatisch den besten Stil für jedes Song-Paar</string>
+    <string name="automix_style_footer">Das Erzwingen eines Stils umgeht die automatische Auswahl zum Testen. Crossover-Stile mit Stems erfordern das heruntergeladene Karaoke-Stems- oder Gesangsmodell.</string>
 
     <string name="automix_performance_warning">Höhere Leistung analysiert schneller, verbraucht aber mehr Akku.</string>
 

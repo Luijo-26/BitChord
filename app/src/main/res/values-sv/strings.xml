@@ -262,6 +262,11 @@
     <string name="automix_performance_subtitle">Ställer in hur mycket CPU bakgrundsanalys får använda</string>
     <string name="automix_same_album">Mixa albumspår</string>
     <string name="automix_same_album_subtitle">Mixa även låtar i följd från samma album i stället för att spela dem utan uppehåll</string>
+    <string name="automix_style">Mixstil</string>
+    <string name="automix_style_subtitle">Automatiskt som standard, eller tvinga en stil för att testa hur den låter</string>
+    <string name="automix_style_auto">Automatisk</string>
+    <string name="automix_style_auto_subtitle">Väljer automatiskt den bästa stilen för varje låtpar</string>
+    <string name="automix_style_footer">Att tvinga en stil kringgår det automatiska valet för testning. Crossover-stilar med stems kräver att Karaoke-modellen för stems eller sång är nedladdad.</string>
     <string name="automix_performance_warning">Högre prestanda analyserar spår snabbare, men kan använda mer batteri och göra telefonen varmare.</string>
     <string name="automix_mode_efficient">Effektiv</string>
     <string name="automix_mode_efficient_subtitle">1 tråd · lägst värme och batteriförbrukning · analysen kan ta längre tid</string>

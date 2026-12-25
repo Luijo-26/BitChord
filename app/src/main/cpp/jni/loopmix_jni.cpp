@@ -6,7 +6,9 @@
 #include <jni.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <new>
+#include <vector>
 
 #include "loopmix/loop_mix_renderer.h"
 
@@ -130,7 +132,12 @@ Java_com_music_bitchord_playback_loopmix_LoopMixRenderer_nativeSetSlices(
   deck->slices.reserve(count);
   for (jsize i = 0; i < count; ++i) {
     if (len[i] <= 0 || to[i] <= from[i]) continue;
-    deck->slices.push_back({from[i], to[i], start[i], len[i]});
+    deck->slices.push_back({
+        static_cast<int64_t>(from[i]),
+        static_cast<int64_t>(to[i]),
+        static_cast<int64_t>(start[i]),
+        static_cast<int64_t>(len[i]),
+    });
   }
 }
 

@@ -933,6 +933,11 @@
     <string name="automix_performance_subtitle">Określa, ile procesora może używać analiza w tle</string>
     <string name="automix_same_album">Miksuj utwory z albumu</string>
     <string name="automix_same_album_subtitle">Miksuj też kolejne utwory z tego samego albumu zamiast odtwarzać je bez przerw</string>
+    <string name="automix_style">Styl miksowania</string>
+    <string name="automix_style_subtitle">Domyślnie automatyczny lub wymuś jeden styl, aby przetestować brzmienie</string>
+    <string name="automix_style_auto">Automatyczny</string>
+    <string name="automix_style_auto_subtitle">Automatycznie wybiera najlepszy styl dla każdej pary utworów</string>
+    <string name="automix_style_footer">Wymuszenie stylu pomija automatyczny wybór w celach testowych. Style crossover ze stemami wymagają pobranego modelu stemów lub wokalu Karaoke.</string>
 
     <string name="automix_performance_warning">Wyższa wydajność szybciej analizuje utwory, ale zużywa więcej baterii.</string>
 

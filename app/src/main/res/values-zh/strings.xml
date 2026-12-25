@@ -874,6 +874,11 @@
     <string name="automix_performance_subtitle">设置后台分析可使用的 CPU 上限</string>
     <string name="automix_same_album">混音同专辑曲目</string>
     <string name="automix_same_album_subtitle">同一专辑的连续歌曲也进行混音，而不是无缝播放</string>
+    <string name="automix_style">混音风格</string>
+    <string name="automix_style_subtitle">默认自动选择，或固定一种风格测试效果</string>
+    <string name="automix_style_auto">自动</string>
+    <string name="automix_style_auto_subtitle">为每对歌曲自动选择最合适的混音风格</string>
+    <string name="automix_style_footer">固定风格会跳过自动策略选择以便测试。使用分轨的跨风格过渡需要已下载卡拉 OK 分轨或人声模型。</string>
 
     <string name="automix_performance_warning">性能越高分析越快，但可能会更耗电并使设备发热。</string>
 

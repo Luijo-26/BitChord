@@ -273,6 +273,11 @@
     <string name="automix_performance_subtitle">تعیین می‌کند تحلیل پس‌زمینه تا چه حد از پردازنده استفاده کند</string>
     <string name="automix_same_album">میکس قطعه‌های آلبوم</string>
     <string name="automix_same_album_subtitle">آهنگ‌های پشت‌سرهم از یک آلبوم را هم میکس کن، به‌جای پخش بدون فاصله</string>
+    <string name="automix_style">سبک میکس</string>
+    <string name="automix_style_subtitle">به‌صورت پیش‌فرض خودکار است یا یک سبک را برای آزمایش صدا انتخاب کنید</string>
+    <string name="automix_style_auto">خودکار</string>
+    <string name="automix_style_auto_subtitle">به‌طور خودکار بهترین سبک را برای هر جفت آهنگ انتخاب می‌کند</string>
+    <string name="automix_style_footer">تعیین دستی سبک برای آزمایش، انتخاب خودکار را نادیده می‌گیرد. سبک‌های کراس‌اوور با استم به دانلود مدل استم یا وکال کارائوکه نیاز دارند.</string>
     <string name="automix_performance_warning">عملکرد بالاتر قطعات را سریع‌تر تحلیل می‌کند، اما ممکن است باتری بیشتری مصرف کند و گوشی را گرم‌تر کند.</string>
     <string name="automix_mode_efficient">کم‌مصرف</string>
     <string name="automix_mode_efficient_subtitle">۱ رشته · کمترین گرما و مصرف باتری · تحلیل ممکن است بیشتر طول بکشد</string>

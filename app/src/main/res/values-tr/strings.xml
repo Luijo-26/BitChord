@@ -223,6 +223,11 @@
     <string name="automix_performance_subtitle">Arka plan analizinin ne kadar CPU kullanabileceğini ayarlar</string>
     <string name="automix_same_album">Albüm parçalarını miksle</string>
     <string name="automix_same_album_subtitle">Aynı albümden art arda gelen şarkıları da boşluksuz çalmak yerine miksle</string>
+    <string name="automix_style">Miks stili</string>
+    <string name="automix_style_subtitle">Varsayılan olarak otomatik veya sesi test etmek için tek bir stili zorlayın</string>
+    <string name="automix_style_auto">Otomatik</string>
+    <string name="automix_style_auto_subtitle">Her şarkı çifti için en iyi stili otomatik olarak seçer</string>
+    <string name="automix_style_footer">Bir stili zorlamak test için otomatik strateji seçimini atlar. Stem içeren crossover stilleri için Karaoke stem veya vokal modelinin indirilmesi gerekir.</string>
     <string name="automix_performance_warning">Daha yüksek performans, parçaları daha hızlı analiz eder ancak daha fazla pil kullanabilir ve telefonu ısıtabilir.</string>
     <string name="automix_mode_efficient">Verimli</string>
     <string name="automix_mode_efficient_subtitle">1 iş parçacığı · en düşük ısı ve pil kullanımı · analiz daha uzun sürebilir</string>

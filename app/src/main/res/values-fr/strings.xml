@@ -896,6 +896,11 @@
     <string name="automix_performance_subtitle">Définit la quantité de CPU allouée à l\'analyse en arrière-plan</string>
     <string name="automix_same_album">Mixer les titres d\'un album</string>
     <string name="automix_same_album_subtitle">Mixer aussi les titres consécutifs d\'un même album au lieu de les enchaîner sans blanc</string>
+    <string name="automix_style">Style de mix</string>
+    <string name="automix_style_subtitle">Automatique par défaut, ou forcer un style pour tester le rendu</string>
+    <string name="automix_style_auto">Automatique</string>
+    <string name="automix_style_auto_subtitle">Choisit automatiquement le meilleur style pour chaque paire de titres</string>
+    <string name="automix_style_footer">Forcer un style contourne la sélection automatique pour les tests. Les styles crossover avec stems nécessitent le modèle de stems ou de voix Karaoké téléchargé.</string>
 
     <string name="automix_performance_warning">Une performance plus élevée analyse plus vite mais utilise plus de batterie.</string>
 

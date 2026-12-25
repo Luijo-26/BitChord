@@ -904,6 +904,11 @@
     <string name="automix_performance_subtitle">מגדיר כמה מעבד הניתוח ברקע יכול לצרוך</string>
     <string name="automix_same_album">מיקס רצועות מאלבום</string>
     <string name="automix_same_album_subtitle">למקסס גם שירים רצופים מאותו אלבום במקום לנגן אותם ללא הפסקה</string>
+    <string name="automix_style">סגנון מיקס</string>
+    <string name="automix_style_subtitle">אוטומטי כברירת מחדל, או קבע סגנון אחד כדי לבדוק איך הוא נשמע</string>
+    <string name="automix_style_auto">אוטומטי</string>
+    <string name="automix_style_auto_subtitle">בוחר אוטומטית את הסגנון המתאים ביותר לכל זוג שירים</string>
+    <string name="automix_style_footer">קביעת סגנון עוקפת את הבחירה האוטומטית לצורך בדיקה. סגנונות קרוסאובר עם ערוצים דורשים הורדה של מודל הערוצים או השירה של קריוקי.</string>
 
     <string name="automix_performance_warning">ביצועים גבוהים מנתחים מהר יותר, אך צורכים יותר סוללה.</string>
 

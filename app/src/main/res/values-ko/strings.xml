@@ -259,6 +259,11 @@
     <string name="automix_performance_subtitle">백그라운드 분석에 사용할 CPU 자원을 설정합니다</string>
     <string name="automix_same_album">앨범 트랙 믹스</string>
     <string name="automix_same_album_subtitle">같은 앨범의 연속된 곡도 갭리스 재생 대신 믹스합니다</string>
+    <string name="automix_style">믹스 스타일</string>
+    <string name="automix_style_subtitle">기본값은 자동이며 테스트를 위해 특정 스타일을 고정할 수 있습니다</string>
+    <string name="automix_style_auto">자동</string>
+    <string name="automix_style_auto_subtitle">각 곡 조합에 가장 적합한 스타일을 자동으로 선택합니다</string>
+    <string name="automix_style_footer">스타일을 고정하면 테스트를 위해 자동 전략 선택을 건너뜁니다. 스템 크로스오버 스타일에는 노래방 스템 또는 보컬 모델 다운로드가 필요합니다.</string>
     <string name="automix_performance_warning">성능이 높을수록 곡을 빠르게 분석하지만, 배터리를 더 사용하고 휴대전화가 뜨거워질 수 있습니다.</string>
     <string name="automix_mode_efficient">효율</string>
     <string name="automix_mode_efficient_subtitle">스레드 1개 · 발열 및 배터리 소모 최소화 · 분석이 오래 걸릴 수 있음</string>

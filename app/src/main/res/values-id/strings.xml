@@ -874,6 +874,11 @@
     <string name="automix_performance_subtitle">Mengatur seberapa banyak CPU yang dapat digunakan analisis latar belakang</string>
     <string name="automix_same_album">Mix lagu album</string>
     <string name="automix_same_album_subtitle">Mix juga lagu berurutan dari album yang sama, bukan memutarnya tanpa jeda</string>
+    <string name="automix_style">Gaya mix</string>
+    <string name="automix_style_subtitle">Otomatis secara default, atau paksa satu gaya untuk menguji suaranya</string>
+    <string name="automix_style_auto">Otomatis</string>
+    <string name="automix_style_auto_subtitle">Memilih gaya terbaik untuk setiap pasangan lagu secara otomatis</string>
+    <string name="automix_style_footer">Memaksa gaya melewati pemilihan strategi otomatis untuk pengujian. Gaya crossover stem memerlukan model stem atau vokal Karaoke yang sudah diunduh.</string>
 
     <string name="automix_performance_warning">Performa lebih tinggi menganalisis lebih cepat tetapi menggunakan lebih banyak baterai.</string>
 
