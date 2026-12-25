@@ -6,7 +6,9 @@
 #include <jni.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <new>
+#include <vector>
 
 #include "loopmix/loop_mix_renderer.h"
 
@@ -105,6 +107,38 @@ Java_com_music_bitchord_playback_loopmix_LoopMixRenderer_nativeRender(
   if (data == nullptr) return;
   From(handle)->render(frame, data + 2 * offsetFrames, frames);
   env->ReleasePrimitiveArrayCritical(interleaved, data, 0);
+}
+
+JNIEXPORT void JNICALL
+Java_com_music_bitchord_playback_loopmix_LoopMixRenderer_nativeSetSlices(
+    JNIEnv* env, jclass, jlong handle, jint index,
+    jlongArray fromUnwrapped, jlongArray toUnwrapped, jlongArray srcStart, jlongArray srcLength) {
+  Deck* deck = DeckOf(handle, index);
+  if (deck == nullptr) return;
+  deck->slices.clear();
+  if (fromUnwrapped == nullptr || toUnwrapped == nullptr || srcStart == nullptr || srcLength == nullptr) return;
+  const jsize count = std::min({
+      env->GetArrayLength(fromUnwrapped),
+      env->GetArrayLength(toUnwrapped),
+      env->GetArrayLength(srcStart),
+      env->GetArrayLength(srcLength),
+  });
+  if (count <= 0) return;
+  std::vector<jlong> from(count), to(count), start(count), len(count);
+  env->GetLongArrayRegion(fromUnwrapped, 0, count, from.data());
+  env->GetLongArrayRegion(toUnwrapped, 0, count, to.data());
+  env->GetLongArrayRegion(srcStart, 0, count, start.data());
+  env->GetLongArrayRegion(srcLength, 0, count, len.data());
+  deck->slices.reserve(count);
+  for (jsize i = 0; i < count; ++i) {
+    if (len[i] <= 0 || to[i] <= from[i]) continue;
+    deck->slices.push_back({
+        static_cast<int64_t>(from[i]),
+        static_cast<int64_t>(to[i]),
+        static_cast<int64_t>(start[i]),
+        static_cast<int64_t>(len[i]),
+    });
+  }
 }
 
 JNIEXPORT void JNICALL

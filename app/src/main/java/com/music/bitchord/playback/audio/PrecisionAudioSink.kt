@@ -136,6 +136,9 @@ class PrecisionAudioSink(
      */
     private var processedEndUs: Long = C.TIME_UNSET
 
+    /** The output stream offset the renderer last set, so a block's own track time can be told (Karaoke). */
+    private var streamOffsetUs = 0L
+
     // ---- The Automix loop mix (see [LoopMixPort]) -----------------------------------------
 
     private val loop: LoopMixPort get() = dspChain.transition.loop
@@ -409,6 +412,8 @@ class PrecisionAudioSink(
             }
 
             // Process normalized Float32 samples through custom DSP chain
+            dspChain.karaoke.blockTrackUs =
+                if (loopBlockUs == C.TIME_UNSET) C.TIME_UNSET else loopBlockUs - loop.streamOffsetUs
             dspChain.process(audioBlock)
 
             // Encode processed samples to target PCM output buffer (Float32 or PCM16)
@@ -428,11 +433,10 @@ class PrecisionAudioSink(
             // The access-unit count describes the whole decoder buffer, so it is
             // reported once, on the first piece of it.
             val blockAccessUnits = if (framesEmittedForInput == 0L) encodedAccessUnitCount else 0
-            pendingPresentationTimeUs = blockTimeUs
+            pendingPresentationTimeUs = if (blockTimeUs != C.TIME_UNSET) blockTimeUs + delegateOffsetUs else blockTimeUs
             pendingAccessUnitCount = blockAccessUnits
             framesEmittedForInput += decodedFrames
 
-            if (blockTimeUs != C.TIME_UNSET) pendingPresentationTimeUs = blockTimeUs + delegateOffsetUs
             if (inArm != null && blockTimeUs != C.TIME_UNSET) {
                 loop.processedUs = blockTimeUs - loop.streamOffsetUs +
                     Util.sampleCountToDurationUs(decodedFrames.toLong(), configuredSampleRate)
@@ -483,6 +487,7 @@ class PrecisionAudioSink(
      */
     override fun setOutputStreamOffsetUs(outputStreamOffsetUs: Long) {
         if (streaming) dspChain.onStreamBoundary()
+        streamOffsetUs = outputStreamOffsetUs
         loop.streamOffsetUs = outputStreamOffsetUs
         super.setOutputStreamOffsetUs(outputStreamOffsetUs)
     }
@@ -509,7 +514,8 @@ class PrecisionAudioSink(
             port.positionUs = position - port.streamOffsetUs
             port.positionNanos = System.nanoTime()
         }
-        return position
+        // Karaoke holds the audio back a fixed amount; the player is told what is heard.
+        return position - dspChain.karaoke.latencyUs
     }
 
     // ---- The Automix loop mix ---------------------------------------------------------------
@@ -589,6 +595,8 @@ class PrecisionAudioSink(
             audioBlock.reset(frames)
             arm.renderer.render(loopNextFrame, audioBlock.samples, 0, frames)
             loopNextFrame += frames
+            // Ensure Karaoke masks never touch synthetic loop-mix frames.
+            dspChain.karaoke.blockTrackUs = C.TIME_UNSET
             dspChain.process(audioBlock)
             outputByteBuffer.clear()
             PcmBoundary.encode(sourceBlock = audioBlock, encoding = outEncoding, outputBuffer = outputByteBuffer)
@@ -695,6 +703,7 @@ class PrecisionAudioSink(
         targetOutputEncoding = null
         activeFormat = null
         configuredSampleRate = 0
+        publishLoopFormat(0, 0, false)
         if (isAudible()) {
             AudioOutputStatus.publishOutputExactness(exact = false, detail = null)
             AudioOutputStatus.publishDsp(

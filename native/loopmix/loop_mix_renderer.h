@@ -49,6 +49,13 @@ struct Biquad {
   }
 };
 
+struct LoopSlice {
+  int64_t fromUnwrapped = 0;
+  int64_t toUnwrapped = 0;
+  int64_t srcStart = 0;
+  int64_t srcLength = 0;
+};
+
 struct Deck {
   // The decoded region, planar, at the renderer's rate.
   std::vector<float> left;
@@ -60,6 +67,8 @@ struct Deck {
   int64_t loopStart = 0;
   int64_t loopEnd = 0;
   double releaseAt = 1e18;
+  /** Optional progressive loop-slice schedule (e.g. 4->2->1->1/2 beat sample build-up roll). */
+  std::vector<LoopSlice> slices;
 
   /** Beat knots: mix frames, and the unwrapped position heard then (in region samples). */
   std::vector<double> knotTimes;
@@ -100,6 +109,8 @@ struct Deck {
   double releasedPositionOf(double seconds, double sampleRate) const;
   /** The region sample an unwrapped position reads, or -1 outside the region. */
   int64_t sampleAt(int64_t unwrapped) const;
+  /** Reads stereo sample at [unwrapped] with a 3 ms micro-crossfade across loop seams. */
+  void readSample(int64_t unwrapped, int sampleRate, float& outL, float& outR) const;
   /** Heard position (unwrapped samples) at mix frame [t], before the run-on. */
   double knotHeard(double t) const;
   /** Input samples per output sample around mix frame [t]. */

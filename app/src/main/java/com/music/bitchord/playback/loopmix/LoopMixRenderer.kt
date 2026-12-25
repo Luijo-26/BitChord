@@ -48,6 +48,15 @@ class LoopMixRenderer(val sampleRate: Int) : AutoCloseable {
     fun setEnvelope(index: Int, kind: Int, times: DoubleArray, values: FloatArray, exponential: Boolean = false) =
         nativeSetEnvelope(handle, index, kind, times, values, exponential)
 
+    /** Progressive loop-slice schedule (in unwrapped region samples) for sample build-up rolls. */
+    fun setSlices(
+        index: Int,
+        fromUnwrapped: LongArray,
+        toUnwrapped: LongArray,
+        srcStart: LongArray,
+        srcLength: LongArray,
+    ) = nativeSetSlices(handle, index, fromUnwrapped, toUnwrapped, srcStart, srcLength)
+
     fun prepare() = nativePrepare(handle)
 
     /** The earliest mix frame anything renders at; negative, before t0. */
@@ -89,6 +98,10 @@ class LoopMixRenderer(val sampleRate: Int) : AutoCloseable {
         )
         @JvmStatic private external fun nativeSetEnvelope(
             handle: Long, index: Int, kind: Int, times: DoubleArray, values: FloatArray, exponential: Boolean,
+        )
+        @JvmStatic private external fun nativeSetSlices(
+            handle: Long, index: Int,
+            fromUnwrapped: LongArray, toUnwrapped: LongArray, srcStart: LongArray, srcLength: LongArray,
         )
         @JvmStatic private external fun nativePrepare(handle: Long)
         @JvmStatic private external fun nativeFirstFrame(handle: Long): Long

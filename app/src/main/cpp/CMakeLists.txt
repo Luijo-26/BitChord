@@ -49,10 +49,11 @@ target_link_libraries(bitchord_analysis ${log-lib})
 target_link_options(bitchord_analysis PRIVATE "-Wl,-z,max-page-size=16384")
 
 # Automix's loop mix: two Signalsmith Stretch decks looping whole bars on a
-# ramping tempo, rendered inside the outgoing player's audio sink. Signalsmith
-# Stretch and its FFT (signalsmith-linear) are MIT and header-only, vendored
-# under native/third_party. Fast-math is safe here (nothing in it depends on
-# exact IEEE behaviour) and lets the STFT's complex arithmetic vectorise.
+# ramping tempo or slicing beat rolls, rendered inside the outgoing player's
+# audio sink. Signalsmith Stretch and its FFT (signalsmith-linear) are MIT and
+# header-only, vendored under native/third_party. Fast-math is safe here
+# (nothing in it depends on exact IEEE behaviour) and lets the STFT's complex
+# arithmetic vectorise.
 add_library(bitchord_loopmix SHARED
     ${BITCHORD_NATIVE_DIR}/loopmix/loop_mix_renderer.cpp
     jni/loopmix_jni.cpp
@@ -104,8 +105,12 @@ set_property(TARGET bitchord_exclusive APPEND PROPERTY LINK_DEPENDS
 # (LGPL-2.1) is built from its pinned release using the source list and
 # config.h it ships for Android (android/jni/libusb.mk). The transport is
 # adapted from Mornye's Rust driver (LGPL-3.0).
+# Two copies of the same release: CMake tries them in order, both checked
+# against the hash. GitHub's release downloads intermittently refuse CI runners
+# (HTTP 618), and a failed fetch fails the whole build.
 FetchContent_Declare(libusb
     URL https://github.com/libusb/libusb/releases/download/v1.0.27/libusb-1.0.27.tar.bz2
+        https://downloads.sourceforge.net/project/libusb/libusb-1.0/libusb-1.0.27/libusb-1.0.27.tar.bz2
     URL_HASH SHA256=ffaa41d741a8a3bee244ac8e54a72ea05bf2879663c098c82fc5757853441575)
 FetchContent_MakeAvailable(libusb)
 add_library(bitchord_libusb STATIC
@@ -149,4 +154,25 @@ if(BCHORD_BUILD_NATIVE_TESTS)
     target_include_directories(usb_stream_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/bitperfect)
     target_compile_options(usb_stream_test PRIVATE -std=c++17 -Wall -Wextra)
     add_test(NAME usb_stream_test COMMAND usb_stream_test)
+
+    add_executable(loop_mix_renderer_test
+        tests/loop_mix_renderer_test.cpp
+        ${BITCHORD_NATIVE_DIR}/loopmix/loop_mix_renderer.cpp
+    )
+    target_include_directories(loop_mix_renderer_test PRIVATE
+        ${BITCHORD_NATIVE_DIR}
+        ${BITCHORD_NATIVE_DIR}/third_party
+    )
+    target_compile_options(loop_mix_renderer_test PRIVATE -std=c++17 -O2 -Wall -Wextra)
+    add_test(NAME loop_mix_renderer_test COMMAND loop_mix_renderer_test)
+
+    add_executable(groove_analysis_test
+        tests/groove_analysis_test.cpp
+        ${BITCHORD_NATIVE_DIR}/analyzer/audio_analysis.cpp
+        ${BITCHORD_NATIVE_DIR}/analyzer/tempo_analysis.cpp
+        ${BITCHORD_NATIVE_DIR}/analyzer/resampler.cpp
+    )
+    target_include_directories(groove_analysis_test PRIVATE ${BITCHORD_NATIVE_DIR}/analyzer)
+    target_compile_options(groove_analysis_test PRIVATE -std=c++17 -O2 -Wall -Wextra)
+    add_test(NAME groove_analysis_test COMMAND groove_analysis_test)
 endif()

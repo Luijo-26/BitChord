@@ -48,6 +48,9 @@ object LoopMix {
     /** Loop lengths tried, longest first: a 1-bar instrumental loop beats a 4-bar one with a word in it. */
     private val LOOP_LENGTHS = intArrayOf(4, 2, 1)
 
+    /** Tight groove loop lengths preferred for sample build-up rolls (2-bar or 1-bar). */
+    private val SAMPLE_BUILDUP_LENGTHS = intArrayOf(2, 1)
+
     /** Bars the incoming loop takes to come in at the outgoing tempo. */
     const val ENTER_BARS = 4
 
@@ -56,6 +59,9 @@ object LoopMix {
 
     /** Bars after the incoming loop lets go before its own player takes over. */
     const val SETTLE_BARS = 2
+
+    /** Bars after a sample build-up drop before the incoming player takes over (gives alignment headroom). */
+    const val SETTLE_BARS_BUILDUP = 4
 
     /** The fastest the master tempo moves: past this a ramp is heard as a lurch, not a mix. */
     const val MAX_BPM_PER_BAR = 2.5
@@ -142,17 +148,25 @@ object LoopMix {
         val exitBars: Int,
         /** Outgoing bars from the outgoing loop's start to the incoming loop's release. */
         val totalBars: Int,
+        val mode: Mode = Mode.TEMPO_RAMP,
+        val outSlices: List<SliceSpec> = emptyList(),
+        val breathBeats: Double = 0.0,
     ) {
         /** The tempo the ramp arrives at, in outgoing beats per minute. */
-        val targetBpm: Double get() = inn.bpm / fold
+        val targetBpm: Double get() = if (mode == Mode.SAMPLE_BUILDUP) inn.bpm else inn.bpm / fold
     }
+
+    enum class Mode { TEMPO_RAMP, SAMPLE_BUILDUP }
+
+    data class SliceSpec(val fromBeats: Double, val toBeats: Double, val lengthBeats: Double)
 
     // ---- Choosing the loops ----------------------------------------------------------------
 
     /**
      * The bars to loop on each side, or null when there is no loop mix to make:
      * either song has no usable grid there, or no instrumental bars at all. A
-     * sung word is never looped; the pair then gets a blend or a filter mix.
+     * sung word is never looped unless [allowSungFallback] is true (manual test
+     * override); the pair then gets a blend or a filter mix.
      *
      * [earliestOutSec] is the earliest the outgoing loop may start (the
      * playhead plus setup time); [sungOut] / [sungIn] are each song's sung
@@ -170,6 +184,7 @@ object LoopMix {
         sungIn: List<Span>? = null,
         outVideo: Boolean = false,
         inVideo: Boolean = false,
+        allowSungFallback: Boolean = false,
         /** Filled with why there is no plan, when there isn't one. */
         why: StringBuilder? = null,
     ): Plan? {
@@ -188,7 +203,14 @@ object LoopMix {
             sung = sungOut,
             beatSec = outGrid.beatSec,
             count = outCount,
-        ) ?: return null.also { why?.append("outgoing: ")?.append(outCount) }
+        ) ?: (if (allowSungFallback) {
+            firstLoudFallback(
+                candidates = { bars -> loopsBetween(out.tailBeats, outGrid, outFirst, outEnd, bars).asReversed() },
+                analysis = out,
+            )
+        } else {
+            null
+        }) ?: return null.also { why?.append("outgoing: ")?.append(outCount) }
 
         // incoming: the earliest instrumental loop in its opening
         val inEnd = min(IN_SEARCH_SEC + LOOP_BARS * inGrid.barSec, inDuration - 20)
@@ -198,7 +220,14 @@ object LoopMix {
             sung = sungIn,
             beatSec = inGrid.beatSec,
             count = inCount,
-        ) ?: return null.also { why?.append("incoming: ")?.append(inCount) }
+        ) ?: (if (allowSungFallback) {
+            firstLoudFallback(
+                candidates = { bars -> loopsBetween(inn.headBeats, inGrid, 0.0, inEnd, bars) },
+                analysis = inn,
+            )
+        } else {
+            null
+        }) ?: return null.also { why?.append("incoming: ")?.append(inCount) }
 
         val outBeat = (outPick.end - outPick.start) / (outPick.bars * 4)
         val inBeat = (inPick.end - inPick.start) / (inPick.bars * 4)
@@ -229,6 +258,100 @@ object LoopMix {
             rampBars = rampBars,
             exitBars = totalBars - ENTER_BARS - rampBars,
             totalBars = totalBars,
+            mode = Mode.TEMPO_RAMP,
+        )
+    }
+
+    /**
+     * Plans a 4-bar DJ sample build-up roll (4 -> 2 -> 1 -> 1/2 beat with a
+     * 1/2-beat breath) from an outgoing groove loop, dropping straight onto the
+     * incoming song at its own tempo.
+     */
+    fun planSampleBuildup(
+        out: TrackAnalysis,
+        outDuration: Double,
+        inn: TrackAnalysis,
+        inDuration: Double,
+        earliestOutSec: Double,
+        sungOut: List<Span>? = null,
+        outVideo: Boolean = false,
+        inVideo: Boolean = false,
+        allowSungFallback: Boolean = false,
+        why: StringBuilder? = null,
+    ): Plan? {
+        if (outVideo || inVideo) return null.also { why?.append("a music video") }
+        val outGrid = constantGrid(out) ?: return null.also { why?.append("no grid on the outgoing song") }
+        val inGrid = constantGrid(inn)
+        if (inGrid == null && !allowSungFallback) {
+            return null.also { why?.append("no grid on the incoming song") }
+        }
+        val outCount = Rejections()
+        val outEnd = outDuration - 0.5
+        val outFirst = max(earliestOutSec, outDuration - OUT_SEARCH_SEC)
+        val outPick = firstClean(
+            candidates = { bars -> loopsBetween(out.tailBeats, outGrid, outFirst, outEnd, bars).asReversed() },
+            analysis = out,
+            sung = sungOut,
+            beatSec = outGrid.beatSec,
+            count = outCount,
+            lengths = SAMPLE_BUILDUP_LENGTHS,
+        ) ?: (if (allowSungFallback) {
+            firstLoudFallback(
+                candidates = { bars -> loopsBetween(out.tailBeats, outGrid, outFirst, outEnd, bars).asReversed() },
+                analysis = out,
+                lengths = SAMPLE_BUILDUP_LENGTHS,
+            )
+        } else {
+            null
+        }) ?: return null.also { why?.append("outgoing: ")?.append(outCount) }
+
+        val inStart = max(0.0, MixPlanner.soundStart(inn) ?: inn.audibleStartTime ?: 0.0)
+        val inCue = if (inGrid != null) {
+            val nextDownbeat = inGrid.anchor + ceil((inStart - inGrid.anchor) / inGrid.barSec) * inGrid.barSec
+            if (nextDownbeat >= inStart && nextDownbeat - inStart <= 3.0) nextDownbeat else inStart
+        } else {
+            inStart
+        }
+        if (inDuration > 0.0 && inDuration - inCue < 15.0) {
+            return null.also { why?.append("incoming track too short") }
+        }
+        val outBeat = (outPick.end - outPick.start) / (outPick.bars * 4)
+        val outBpm = 60.0 / outBeat
+        val inBeat = inGrid?.beatSec ?: 0.5
+        val inBpm = 60.0 / inBeat
+        val slices = listOf(
+            SliceSpec(0.0, 4.0, 4.0),
+            SliceSpec(4.0, 8.0, 2.0),
+            SliceSpec(8.0, 12.0, 1.0),
+            SliceSpec(12.0, 15.5, 0.5),
+        )
+        return Plan(
+            out = Pick(
+                loopStart = outPick.start,
+                loopEnd = outPick.end,
+                bars = outPick.bars,
+                beatSec = outBeat,
+                bpm = outBpm,
+                vocal = outPick.vocal,
+                checkedBy = outPick.checkedBy,
+            ),
+            inn = Pick(
+                loopStart = inCue,
+                loopEnd = inCue,
+                bars = 0,
+                beatSec = inBeat,
+                bpm = inBpm,
+                vocal = 0.0,
+                checkedBy = Check.MASK,
+            ),
+            fold = 1.0,
+            enterBars = 1,
+            rampBars = 2,
+            exitBars = 1,
+            totalBars = 4,
+            mode = Mode.SAMPLE_BUILDUP,
+            outSlices = slices,
+            breathBeats = 0.5,
         )
     }
 
@@ -327,8 +450,9 @@ object LoopMix {
         sung: List<Span>?,
         beatSec: Double,
         count: Rejections,
+        lengths: IntArray = LOOP_LENGTHS,
     ): Clean? {
-        for (bars in LOOP_LENGTHS) {
+        for (bars in lengths) {
             val loops = candidates(bars)
             if (loops.isEmpty()) continue
             count.loops += loops.size
@@ -372,6 +496,27 @@ object LoopMix {
                 }
                 return Clean(loop.start, loop.end, bars, mask.share, Check.MASK)
             }
+        }
+        return null
+    }
+
+    /** Manual-override fallback: ignores vocal checks and picks the first non-silent groove loop. */
+    private fun firstLoudFallback(
+        candidates: (Int) -> List<Loop>,
+        analysis: TrackAnalysis,
+        lengths: IntArray = LOOP_LENGTHS,
+    ): Clean? {
+        for (bars in lengths) {
+            val loops = candidates(bars)
+            if (loops.isEmpty()) continue
+            val louds = DoubleArray(loops.size) { quietestBar(analysis.levelWindows, loops[it], bars) }
+            val known = louds.filter { !it.isNaN() }.sorted()
+            val typical = if (known.isEmpty()) Double.NaN else known[min(known.size - 1, floor(known.size * 0.6).toInt())]
+            val match = loops.withIndex().firstOrNull { (idx, _) ->
+                val loud = louds[idx]
+                loud.isNaN() || (loud >= typical * MIN_LOUDNESS && loud > SILENT_RMS)
+            }?.value ?: loops.first()
+            return Clean(match.start, match.end, bars, 0.0, Check.MASK)
         }
         return null
     }
@@ -476,15 +621,23 @@ object LoopMix {
     class Clock(val plan: Plan) {
         /** Beats of the mix proper, in outgoing beats; then the incoming song's settle. */
         val beats: Int = plan.totalBars * 4
-        val settleBeats: Int = (SETTLE_BARS * 4 / plan.fold).roundToInt()
+        val settleBeats: Int = if (plan.mode == Mode.SAMPLE_BUILDUP) {
+            SETTLE_BARS_BUILDUP * 4
+        } else {
+            (SETTLE_BARS * 4 / plan.fold).roundToInt()
+        }
         val rampFrom: Int = plan.enterBars * 4
         val rampTo: Int = (plan.enterBars + plan.rampBars) * 4
 
         /** Master tempo during outgoing beat [k]. */
-        fun tempo(k: Int): Double = when {
-            k < rampFrom -> plan.out.bpm
-            k >= rampTo -> plan.targetBpm
-            else -> plan.out.bpm + (plan.targetBpm - plan.out.bpm) * (k - rampFrom + 0.5) / (rampTo - rampFrom)
+        fun tempo(k: Int): Double = if (plan.mode == Mode.SAMPLE_BUILDUP) {
+            if (k < beats) plan.out.bpm else plan.inn.bpm
+        } else {
+            when {
+                k < rampFrom -> plan.out.bpm
+                k >= rampTo -> plan.targetBpm
+                else -> plan.out.bpm + (plan.targetBpm - plan.out.bpm) * (k - rampFrom + 0.5) / (rampTo - rampFrom)
+            }
         }
 
         /** Beat k of the mix, for k in 0..beats + settleBeats. */
@@ -495,18 +648,24 @@ object LoopMix {
         val enterEnd: Double get() = beatTimes[rampFrom]
         val rampEnd: Double get() = beatTimes[rampTo]
 
-        /** Middle of the ramp: the app moves to the incoming song. */
-        val handoffAt: Double get() = beatTimes[(rampFrom + rampTo) / 2]
+        /** Middle of the ramp (or the drop itself for sample build-up): the app moves to the incoming song. */
+        val handoffAt: Double
+            get() = if (plan.mode == Mode.SAMPLE_BUILDUP) beatTimes[beats] else beatTimes[(rampFrom + rampTo) / 2]
 
         /** One bar at the tempo mid-ramp: how long the bass swap takes. */
         val swapBar: Double get() = 4 * 60 / tempo((rampFrom + rampTo) / 2)
 
-        /** The incoming loop lets go; the outgoing one is silent. */
+        /** The incoming loop lets go (or drops in); the outgoing one is silent. */
         val releaseAt: Double get() = beatTimes[beats]
 
         /** The incoming player takes over here, at this track position. */
         val elementAt: Double get() = beatTimes[beats + settleBeats]
-        val elementTrackTime: Double get() = plan.inn.loopEnd + (elementAt - releaseAt)
+        val elementTrackTime: Double
+            get() = if (plan.mode == Mode.SAMPLE_BUILDUP) {
+                plan.inn.loopStart + (elementAt - releaseAt)
+            } else {
+                plan.inn.loopEnd + (elementAt - releaseAt)
+            }
 
         /** The unwrapped track position each deck plays at beat [k] (for k up to [beats]). */
         fun outPositionAt(k: Int): Double = plan.out.loopStart + k * plan.out.beatSec
@@ -541,6 +700,21 @@ object LoopMix {
     fun positionAt(clock: Clock, side: Side, t: Double): Double? {
         val plan = clock.plan
         if (t < 0) return null
+        if (plan.mode == Mode.SAMPLE_BUILDUP) {
+            if (side == Side.IN) {
+                return if (t < clock.releaseAt) null else plan.inn.loopStart + (t - clock.releaseAt)
+            }
+            if (t >= clock.releaseAt) return null
+            val (k, frac) = clock.beatAt(t)
+            if (k >= clock.beats) return null
+            val beatPos = k + frac
+            val slice = plan.outSlices.firstOrNull { beatPos >= it.fromBeats && beatPos < it.toBeats }
+            return if (slice != null && slice.lengthBeats > 0.0) {
+                plan.out.loopStart + ((beatPos - slice.fromBeats) % slice.lengthBeats) * plan.out.beatSec
+            } else {
+                plan.out.loopStart + (beatPos % plan.out.beats) * plan.out.beatSec
+            }
+        }
         if (side == Side.IN && t >= clock.releaseAt) return plan.inn.loopEnd + (t - clock.releaseAt)
         if (side == Side.OUT && t >= clock.releaseAt) return null
         val (k, frac) = clock.beatAt(t)

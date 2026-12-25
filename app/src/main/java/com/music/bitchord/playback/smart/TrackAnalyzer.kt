@@ -55,11 +55,11 @@ import java.util.Locale
 
 /**
  * Produces [TrackAnalysis] for tracks that are about to be mixed, and hands it
- * to [TransitionPlanner].
+ * to [MixPlanner].
  *
  * [analysisFor] is called from the crossfade watcher every tick, so it never
  * blocks or computes: it returns what is already known, and an unanalysed
- * track simply reads as no evidence, which the policy ladder answers with a
+ * track simply reads as no evidence, which the planner answers with a
  * plain fade.
  */
 @UnstableApi
@@ -98,11 +98,16 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
      * an uncached track a megabyte fetched over the same connection the party's
      * own sync is sharing.
      *
+     * Karaoke holds the mix the same way, and its own stem model needs every bit of
+     * the CPU it can get to stay ahead of playback; a pass running beside it would
+     * make it fall behind for a transition that cannot happen either.
+     *
      * Read fresh at every entry point and between the stages of a pass in
      * flight, rather than latched when the party starts, so joining one stops
      * the work already running instead of only the work not yet queued.
      */
-    private val stopped: Boolean get() = ListenTogether.state.value.inParty
+    private val stopped: Boolean
+        get() = ListenTogether.state.value.inParty || AppSettings.karaokeEnabled.value
 
     /** The last thermal status the system reported; see [overheated]. */
     @Volatile private var thermalStatus = 0
@@ -114,8 +119,8 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
     private val thermalWatch by lazy {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             context.getSystemService(PowerManager::class.java)?.let { power ->
-                thermalStatus = power.currentThermalStatus
-                power.addThermalStatusListener(Runnable::run) { thermalStatus = it }
+                noteThermal(power.currentThermalStatus)
+                power.addThermalStatusListener(Runnable::run) { noteThermal(it) }
             }
         }
     }
@@ -129,10 +134,15 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
      * left unmeasured gets a plain crossfade, and is measured on a later tick
      * once the phone has cooled. A pass already running finishes.
      */
+    private fun noteThermal(status: Int) {
+        thermalStatus = status
+        AppSettings.automixCooling.value = status >= PowerManager.THERMAL_STATUS_SEVERE
+    }
+
     private val overheated: Boolean
         get() {
             thermalWatch
-            return thermalStatus >= PowerManager.THERMAL_STATUS_SEVERE
+            return AppSettings.automixCooling.value
         }
 
     /**
@@ -233,7 +243,7 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
     /**
      * What is known about [trackId] right now: never a computation, never a
      * block. Returns an empty analysis for anything not yet finished, which
-     * [assessTransitionTier] reads as no evidence rather than as a failure.
+     * [MixPlanner] reads as no evidence rather than as a failure.
      */
     fun analysisFor(trackId: String): TrackAnalysis = results[trackId] ?: TrackAnalysis(trackId = trackId)
 
@@ -723,6 +733,7 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
             mixInTime = entry?.mixInTime ?: 0.0,
             mixInCandidates = entry?.mixInCandidates.orEmpty(),
             headBeats = grid?.let { BeatSide(it.beats, it.downbeats, it.bpm, it.beatConfidence) },
+            levelWindows = listOfNotNull(head.levelWindow),
         )
     }
 
@@ -1076,8 +1087,7 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         // the opening and the ending only. A transition only ever reads the tail of the outgoing
         // track and the head of the incoming one, and a track is both of those at different
         // moments, so the middle is never decoded for this. Both models read the same decoded
-        // window, so its stereo buffer is paid for once. The spans match the loop mix's searches:
-        // its incoming loop is looked for in the first 45 s, its outgoing one in the last 60.
+        // window, so its stereo buffer is paid for once.
         val span = modelWindowSeconds()
         // Spans that the windows tile exactly, overlaps included: one window more
         // here is a whole extra pass of both models.
@@ -1155,6 +1165,10 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
                 tailBeats = tailSide,
                 vocalWindows = regions.mapNotNull { it.vocalWindow },
                 levelWindows = regions.mapNotNull { it.levelWindow },
+                pulseRegularity = features.pulseRegularity,
+                dembowSyncopation = features.dembowSyncopation,
+                backbeatStrength = features.backbeatStrength,
+                offbeatBassRatio = features.offbeatBassRatio,
             ),
         )
     }
@@ -1172,9 +1186,9 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         val features: TrackFeatures.Features? = null,
         /** Where the decode really began (the extractor seeks to a sync sample at or before the ask). */
         val start: Double = 0.0,
-        /** The vocal model's raw output over this window, for the loop mix's vocal check. */
+        /** The vocal model's raw output over this window, for Automix's vocal check. */
         val vocalWindow: CurveWindow? = null,
-        /** RMS level over this window, for the loop mix's loudness check. */
+        /** RMS level over this window, for the energy and loudness checks. */
         val levelWindow: CurveWindow? = null,
     )
 
@@ -1327,7 +1341,9 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
             features = inputs.derived,
             start = actualStart,
             vocalWindow = vocalValues?.let { CurveWindow(actualStart, VocalSpectrogram.frameRate, it) },
-            levelWindow = if (features != null) levelCurve(stereo, actualStart) else null,
+            // Every region, the head pass's included: it is what says where a song's sound
+            // really starts (see MixPlanner.soundStart), and it costs one pass over the samples.
+            levelWindow = levelCurve(stereo, actualStart),
         )
     }
 

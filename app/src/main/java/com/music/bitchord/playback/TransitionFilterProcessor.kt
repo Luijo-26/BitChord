@@ -8,21 +8,29 @@ import androidx.media3.common.util.UnstableApi
 import com.music.bitchord.playback.audio.AudioBlock
 import com.music.bitchord.playback.audio.FloatAudioProcessor
 import com.music.bitchord.playback.audio.PcmBoundary
+import com.music.bitchord.playback.loopmix.LoopMixPort
 import java.nio.ByteOrder
 import kotlin.math.exp
 import kotlin.math.ln
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.math.tan
 
 /**
  * The filter a track rides through a Automix transition: a low-pass that can
- * close over the outgoing track, and a high-pass that can lift the low end out
- * of one side of a blend.
+ * close over the outgoing track, a high-pass that can lift the low end out of
+ * one side of a blend, and a DJ mixer's three-band EQ (low shelf 250 Hz, mid
+ * peak 1 kHz, high shelf 4 kHz), which the style lanes cut bass and treble
+ * with (see [com.music.bitchord.playback.smart.MixStyles]).
  *
  * ## The filter
  *
  * A topology-preserving (trapezoidal-integrator) state-variable filter, two
- * second-order sections cascaded to a 24 dB/octave Butterworth response.
+ * second-order sections cascaded to a 24 dB/reference Butterworth response.
  */
 @UnstableApi
 class TransitionFilterProcessor : BaseAudioProcessor() {
@@ -68,12 +76,25 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
     @Volatile
     var leadUs: Long = 0L
 
-    /**
-     * This sink's side of the Automix loop mix. Carried here, on the processor
-     * that already trades roles with its player at every handoff, so the
-     * controller reaches the right sink by the same route as the filters.
-     */
-    val loop = com.music.bitchord.playback.loopmix.LoopMixPort()
+    /** The loop-mix port riding on this sink's role (swaps with active/spare filters). */
+    val loop = LoopMixPort()
+
+    // ---- Three-band EQ ---------------------------------------------------------
+    //
+    // The mixer's bass, mid and treble knobs, in dB. Skipped outright while all
+    // three sit at 0, so a track between transitions is not touched.
+
+    @Volatile private var targetLowDb = 0f
+    @Volatile private var targetMidDb = 0f
+    @Volatile private var targetHighDb = 0f
+    private var currentLowDb = 0f
+    private var currentMidDb = 0f
+    private var currentHighDb = 0f
+
+    /** Biquad coefficients per band (b0, b1, b2, a1, a2, normalised) and two states per band per channel. */
+    private val eqCoefficients = FloatArray(EQ_BANDS * 5)
+    private var eqState = FloatArray(0)
+    private var eqStateDirty = false
 
     // ---- Echo out ------------------------------------------------------------
     //
@@ -110,6 +131,25 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
     private var echoLowCoefficient = 0f
     private var echoHighCoefficient = 0f
 
+    // ---- Wash-out reverb -----------------------------------------------------
+    //
+    // A compact Schroeder tank (4 damped combs + 2 allpasses per channel) for
+    // crossover wash-outs. Idle until [setReverb] engages it, with delay lines
+    // allocated off the audio thread just like the echo ring.
+
+    @Volatile private var reverbEngaged = false
+    @Volatile private var reverbTargetSend = 0f
+    @Volatile private var reverbTargetDry = 1f
+    @Volatile private var reverbGeneration = 0
+    @Volatile private var pendingReverbState: ReverbState? = null
+    @Volatile private var reverbFormatRate = 0
+    @Volatile private var reverbFormatChannels = 0
+
+    private var reverbState: ReverbState? = null
+    private var reverbSeenGeneration = 0
+    private var reverbSend = 0f
+    private var reverbDry = 1f
+
     /**
      * Aims the filter. [lowPassHz] at or above [OPEN_HZ] and [highPassHz] at or
      * below [OFF_HZ] mean "not filtering", which is the state this returns to
@@ -120,15 +160,29 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
         targetHighPassHz = highPassHz.coerceIn(OFF_HZ, MAX_HIGH_PASS_HZ)
     }
 
-    /** Parks both filters. Glided, not snapped. */
-    fun open() = setCutoffs(OPEN_HZ, OFF_HZ)
+    /** Parks both filters and flattens the EQ. Glided, not snapped. */
+    fun open() {
+        setCutoffs(OPEN_HZ, OFF_HZ)
+        setEq(0f, 0f, 0f)
+    }
+
+    /** Sets the three bands, in dB (cut to [MIN_EQ_DB], boost to [MAX_EQ_DB]). Glided, not snapped. */
+    fun setEq(lowDb: Float, midDb: Float, highDb: Float) {
+        targetLowDb = lowDb.coerceIn(MIN_EQ_DB, MAX_EQ_DB)
+        targetMidDb = midDb.coerceIn(MIN_EQ_DB, MAX_EQ_DB)
+        targetHighDb = highDb.coerceIn(MIN_EQ_DB, MAX_EQ_DB)
+    }
 
     /** Whether the feedback delay is currently adding wet signal. */
     val isEchoing: Boolean get() = echoEngaged
 
+    /** Whether the wash-out reverb is currently adding wet signal. */
+    val isReverbing: Boolean get() = reverbEngaged
+
     val isFiltering: Boolean
         get() = targetLowPassHz < OPEN_HZ || targetHighPassHz > OFF_HZ ||
-            currentLowPassHz < OPEN_HZ - SETTLED_HZ || currentHighPassHz > OFF_HZ + SETTLED_HZ
+            currentLowPassHz < OPEN_HZ - SETTLED_HZ || currentHighPassHz > OFF_HZ + SETTLED_HZ ||
+            !eqFlat()
 
     /**
      * Engages the echo out, or moves it: [delaySeconds] between repeats, [send]
@@ -165,6 +219,35 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
     }
 
     /**
+     * Engages the wash-out reverb or updates its [send] and [dry] gains.
+     * Buffers are allocated here, off the audio thread, only on engagement or
+     * format change.
+     */
+    fun setReverb(send: Float, dry: Float = 1f) {
+        val rate = reverbFormatRate
+        val channels = reverbFormatChannels
+        if (!reverbEngaged) {
+            if (rate > 0 && channels > 0) {
+                val existing = pendingReverbState ?: reverbState
+                if (existing == null || existing.sampleRate != rate || existing.channels != channels) {
+                    pendingReverbState = ReverbState(rate, channels)
+                }
+            }
+            reverbGeneration++
+        }
+        reverbTargetSend = send.coerceIn(0f, 1f)
+        reverbTargetDry = dry.coerceIn(0f, 1f)
+        reverbEngaged = true
+    }
+
+    /** Drops the reverb and puts the dry signal back. */
+    fun parkReverb() {
+        reverbEngaged = false
+        reverbTargetSend = 0f
+        reverbTargetDry = 1f
+    }
+
+    /**
      * Configures the Float32 DSP engine for [sampleRate] and [channelCount].
      */
     fun configure(sampleRate: Int, channelCount: Int) {
@@ -175,8 +258,13 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
             lowState = FloatArray(requiredSize)
             highState = FloatArray(requiredSize)
         }
+        if (eqState.size != channelCount * EQ_BANDS * 2) eqState = FloatArray(channelCount * EQ_BANDS * 2)
         currentLowPassHz = targetLowPassHz
         currentHighPassHz = targetHighPassHz
+        currentLowDb = targetLowDb
+        currentMidDb = targetMidDb
+        currentHighDb = targetHighDb
+        updateEqCoefficients()
         if (echoLow.size != channelCount) {
             echoLow = FloatArray(channelCount)
             echoHigh = FloatArray(channelCount)
@@ -187,6 +275,15 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
         echoFormatRate = sampleRate
         echoFormatChannels = channelCount
         echoSeenGeneration = echoGeneration - 1
+        reverbFormatRate = sampleRate
+        reverbFormatChannels = channelCount
+        if (reverbEngaged && sampleRate > 0 && channelCount > 0) {
+            val existing = reverbState
+            if (existing == null || existing.sampleRate != sampleRate || existing.channels != channelCount) {
+                pendingReverbState = ReverbState(sampleRate, channelCount)
+            }
+        }
+        reverbSeenGeneration = reverbGeneration - 1
     }
 
     /**
@@ -197,7 +294,135 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
         val frameCount = block.frameCount
         if (frameCount == 0 || channelCount < 1 || sampleRate <= 0) return
         filter(block, frameCount)
+        equalize(block, frameCount)
         if (echoEngaged) echo(block, frameCount)
+        if (reverbEngaged) reverb(block, frameCount)
+    }
+
+    /** Whether the EQ is flat and settled, so it can be skipped. */
+    private fun eqFlat(): Boolean =
+        targetLowDb == 0f && targetMidDb == 0f && targetHighDb == 0f &&
+            abs(currentLowDb) < SETTLED_DB && abs(currentMidDb) < SETTLED_DB && abs(currentHighDb) < SETTLED_DB
+
+    /** Moves the bands a step toward their targets; true when the coefficients changed. */
+    private fun glideEq(): Boolean {
+        val low = stepDb(currentLowDb, targetLowDb)
+        val mid = stepDb(currentMidDb, targetMidDb)
+        val high = stepDb(currentHighDb, targetHighDb)
+        if (low == currentLowDb && mid == currentMidDb && high == currentHighDb) return false
+        currentLowDb = low
+        currentMidDb = mid
+        currentHighDb = high
+        updateEqCoefficients()
+        return true
+    }
+
+    private fun stepDb(current: Float, target: Float): Float {
+        val next = current + (target - current) * GLIDE_RATE
+        return if (abs(target - next) < SETTLED_DB / 4) target else next
+    }
+
+    private fun equalize(block: AudioBlock, frameCount: Int) {
+        if (eqFlat()) {
+            if (eqStateDirty) {
+                eqState.fill(0f)
+                eqStateDirty = false
+            }
+            currentLowDb = 0f
+            currentMidDb = 0f
+            currentHighDb = 0f
+            return
+        }
+        eqStateDirty = true
+        var remaining = frameCount
+        var frameOffset = 0
+        while (remaining > 0) {
+            val subBlock = min(remaining, GLIDE_FRAMES)
+            glideEq()
+            for (f in 0 until subBlock) {
+                val baseIdx = (frameOffset + f) * channelCount
+                for (channel in 0 until channelCount) {
+                    block.samples[baseIdx + channel] = eqSample(channel, block.samples[baseIdx + channel])
+                }
+            }
+            frameOffset += subBlock
+            remaining -= subBlock
+        }
+    }
+
+    /** One sample through the three biquads in series (transposed direct form II). */
+    private fun eqSample(channel: Int, input: Float): Float {
+        var x = input
+        for (band in 0 until EQ_BANDS) {
+            val c = band * 5
+            val st = (channel * EQ_BANDS + band) * 2
+            val y = eqCoefficients[c] * x + eqState[st]
+            eqState[st] = eqCoefficients[c + 1] * x - eqCoefficients[c + 3] * y + eqState[st + 1]
+            eqState[st + 1] = eqCoefficients[c + 2] * x - eqCoefficients[c + 4] * y
+            x = y
+        }
+        return x
+    }
+
+    /** The Audio EQ Cookbook's shelves (slope 1) and peak, as Web Audio builds them. */
+    private fun updateEqCoefficients() {
+        if (sampleRate <= 0) return
+        biquad(0, EqShape.LOW_SHELF, EQ_LOW_HZ, currentLowDb, 0f)
+        biquad(1, EqShape.PEAK, EQ_MID_HZ, currentMidDb, EQ_MID_Q)
+        biquad(2, EqShape.HIGH_SHELF, EQ_HIGH_HZ, currentHighDb, 0f)
+    }
+
+    private enum class EqShape { LOW_SHELF, PEAK, HIGH_SHELF }
+
+    private fun biquad(band: Int, shape: EqShape, hz: Float, db: Float, q: Float) {
+        val a = 10.0.pow(db / 40.0)
+        val w0 = 2.0 * Math.PI * usableCutoff(hz) / sampleRate
+        val cosW = cos(w0)
+        val sinW = sin(w0)
+        val b0: Double
+        val b1: Double
+        val b2: Double
+        val a0: Double
+        val a1: Double
+        val a2: Double
+        when (shape) {
+            EqShape.PEAK -> {
+                val alpha = sinW / (2.0 * q)
+                b0 = 1 + alpha * a
+                b1 = -2 * cosW
+                b2 = 1 - alpha * a
+                a0 = 1 + alpha / a
+                a1 = -2 * cosW
+                a2 = 1 - alpha / a
+            }
+            EqShape.LOW_SHELF -> {
+                // slope 1: alpha = sin(w0)/2 * sqrt(2)
+                val alpha = sinW / 2.0 * sqrt(2.0)
+                val k = 2 * sqrt(a) * alpha
+                b0 = a * ((a + 1) - (a - 1) * cosW + k)
+                b1 = 2 * a * ((a - 1) - (a + 1) * cosW)
+                b2 = a * ((a + 1) - (a - 1) * cosW - k)
+                a0 = (a + 1) + (a - 1) * cosW + k
+                a1 = -2 * ((a - 1) + (a + 1) * cosW)
+                a2 = (a + 1) + (a - 1) * cosW - k
+            }
+            EqShape.HIGH_SHELF -> {
+                val alpha = sinW / 2.0 * sqrt(2.0)
+                val k = 2 * sqrt(a) * alpha
+                b0 = a * ((a + 1) + (a - 1) * cosW + k)
+                b1 = -2 * a * ((a - 1) + (a + 1) * cosW)
+                b2 = a * ((a + 1) + (a - 1) * cosW - k)
+                a0 = (a + 1) - (a - 1) * cosW + k
+                a1 = 2 * ((a - 1) - (a + 1) * cosW)
+                a2 = (a + 1) - (a - 1) * cosW - k
+            }
+        }
+        val c = band * 5
+        eqCoefficients[c] = (b0 / a0).toFloat()
+        eqCoefficients[c + 1] = (b1 / a0).toFloat()
+        eqCoefficients[c + 2] = (b2 / a0).toFloat()
+        eqCoefficients[c + 3] = (a1 / a0).toFloat()
+        eqCoefficients[c + 4] = (a2 / a0).toFloat()
     }
 
     private fun filter(block: AudioBlock, frameCount: Int) {
@@ -256,17 +481,31 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
     override fun onFlush() {
         lowState.fill(0f)
         highState.fill(0f)
+        eqState.fill(0f)
         currentLowPassHz = targetLowPassHz
         currentHighPassHz = targetHighPassHz
         // Whatever the ring holds is from before the seek; start it clean.
         echoSeenGeneration = echoGeneration - 1
+        reverbSeenGeneration = reverbGeneration - 1
     }
 
     override fun onReset() {
         parkEcho()
         echoSeenGeneration = echoGeneration - 1
+        parkReverb()
+        reverbSeenGeneration = reverbGeneration - 1
+        reverbFormatRate = 0
+        reverbFormatChannels = 0
+        reverbState = null
+        pendingReverbState = null
         targetLowPassHz = OPEN_HZ
         targetHighPassHz = OFF_HZ
+        targetLowDb = 0f
+        targetMidDb = 0f
+        targetHighDb = 0f
+        currentLowDb = 0f
+        currentMidDb = 0f
+        currentHighDb = 0f
         lowState = FloatArray(0)
         highState = FloatArray(0)
         channelCount = 0
@@ -282,8 +521,9 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
 
         val targetLow = targetLowPassHz
         val targetHigh = targetHighPassHz
+        val flat = eqFlat()
         val parked = targetLow >= OPEN_HZ && targetHigh <= OFF_HZ &&
-            currentLowPassHz >= OPEN_HZ - SETTLED_HZ && currentHighPassHz <= OFF_HZ + SETTLED_HZ
+            currentLowPassHz >= OPEN_HZ - SETTLED_HZ && currentHighPassHz <= OFF_HZ + SETTLED_HZ && flat
         if (parked) {
             clearStateIfNeeded()
             outputBuffer.put(inputBuffer)
@@ -291,6 +531,7 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
             return
         }
         filterStateDirty = true
+        if (!flat) eqStateDirty = true
 
         inputBuffer.order(ByteOrder.nativeOrder())
         outputBuffer.order(ByteOrder.nativeOrder())
@@ -305,12 +546,14 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
             val highOn = currentHighPassHz > OFF_HZ + SETTLED_HZ
             if (lowOn) updateLowCoefficients()
             if (highOn) updateHighCoefficients()
+            if (!flat) glideEq()
 
             repeat(subBlock) {
                 for (channel in 0 until channelCount) {
                     var sample = inputBuffer.short.toFloat() * invScale
                     if (lowOn) sample = lowPass(channel, sample)
                     if (highOn) sample = highPass(channel, sample)
+                    if (!flat) sample = eqSample(channel, sample)
                     outputBuffer.putShort(PcmBoundary.clamp16FromFloat(sample))
                 }
             }
@@ -329,6 +572,10 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
      * a click. Zeroed state is a filter at rest, which is what an unused one is.
      */
     private fun clearStateIfNeeded() {
+        if (eqStateDirty) {
+            eqState.fill(0f)
+            eqStateDirty = false
+        }
         if (!filterStateDirty) return
         lowState.fill(0f)
         highState.fill(0f)
@@ -416,6 +663,131 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
         echoDry = 1f
     }
 
+    // ---- Wash-out reverb -----------------------------------------------------
+
+    private fun reverb(block: AudioBlock, frameCount: Int) {
+        if (reverbSeenGeneration != reverbGeneration) startReverb()
+        val channels = channelCount
+        val samples = block.samples
+        val targetSend = reverbTargetSend
+        val targetDry = reverbTargetDry
+        val sendStep = (targetSend - reverbSend) / frameCount
+        val dryStep = (targetDry - reverbDry) / frameCount
+        var send = reverbSend
+        var dry = reverbDry
+        val state = reverbState
+        if (state == null || state.sampleRate != sampleRate || state.channels != channels) {
+            for (f in 0 until frameCount) {
+                dry += dryStep
+                val base = f * channels
+                for (c in 0 until channels) samples[base + c] *= dry
+            }
+            reverbSend = targetSend
+            reverbDry = targetDry
+            return
+        }
+        val hpCoef = state.hpCoef
+        val dampCoef = state.dampCoef
+        val hpState = state.hpState
+        val combBuffers = state.combBuffers
+        val combPos = state.combPos
+        val combStore = state.combStore
+        val apBuffers = state.apBuffers
+        val apPos = state.apPos
+        for (f in 0 until frameCount) {
+            send += sendStep
+            dry += dryStep
+            val base = f * channels
+            for (c in 0 until channels) {
+                val input = samples[base + c]
+                val hp = hpState[c] + hpCoef * (input - hpState[c])
+                hpState[c] = hp
+                val filteredIn = (input - hp) * send
+
+                val cBase = c * REVERB_COMBS.size
+                var combSum = 0f
+                for (k in REVERB_COMBS.indices) {
+                    val idx = cBase + k
+                    val buf = combBuffers[idx]
+                    val pos = combPos[idx]
+                    val out = buf[pos]
+                    val store = combStore[idx] + dampCoef * (out - combStore[idx])
+                    combStore[idx] = store
+                    buf[pos] = filteredIn + store * REVERB_FEEDBACK
+                    val nextPos = pos + 1
+                    combPos[idx] = if (nextPos == buf.size) 0 else nextPos
+                    combSum += out
+                }
+                var wet = combSum * 0.25f
+
+                val aBase = c * REVERB_ALLPASS.size
+                for (k in REVERB_ALLPASS.indices) {
+                    val idx = aBase + k
+                    val buf = apBuffers[idx]
+                    val pos = apPos[idx]
+                    val bufOut = buf[pos]
+                    val y = bufOut - REVERB_ALLPASS_GAIN * wet
+                    buf[pos] = wet + REVERB_ALLPASS_GAIN * y
+                    val nextPos = pos + 1
+                    apPos[idx] = if (nextPos == buf.size) 0 else nextPos
+                    wet = y
+                }
+                samples[base + c] = input * dry + wet * REVERB_WET
+            }
+        }
+        reverbSend = targetSend
+        reverbDry = targetDry
+    }
+
+    private fun startReverb() {
+        reverbSeenGeneration = reverbGeneration
+        pendingReverbState?.let {
+            reverbState = it
+            pendingReverbState = null
+        }
+        reverbState?.clear()
+        reverbSend = 0f
+        reverbDry = 1f
+    }
+
+    private class ReverbState(val sampleRate: Int, val channels: Int) {
+        val hpCoef: Float = onePole(REVERB_HP_HZ, sampleRate)
+        val dampCoef: Float = onePole(REVERB_DAMP_HZ, sampleRate)
+        val hpState: FloatArray = FloatArray(channels)
+        val combBuffers: Array<FloatArray>
+        val combPos: IntArray = IntArray(channels * REVERB_COMBS.size)
+        val combStore: FloatArray = FloatArray(channels * REVERB_COMBS.size)
+        val apBuffers: Array<FloatArray>
+        val apPos: IntArray = IntArray(channels * REVERB_ALLPASS.size)
+
+        init {
+            val scale = sampleRate / 44_100.0
+            combBuffers = Array(channels * REVERB_COMBS.size) { index ->
+                val ch = index / REVERB_COMBS.size
+                val k = index % REVERB_COMBS.size
+                val spread = if (ch and 1 == 1) REVERB_STEREO_SPREAD else 0
+                val size = ((REVERB_COMBS[k] + spread) * scale).toInt().coerceAtLeast(1)
+                FloatArray(size)
+            }
+            apBuffers = Array(channels * REVERB_ALLPASS.size) { index ->
+                val ch = index / REVERB_ALLPASS.size
+                val k = index % REVERB_ALLPASS.size
+                val spread = if (ch and 1 == 1) REVERB_STEREO_SPREAD else 0
+                val size = ((REVERB_ALLPASS[k] + spread) * scale).toInt().coerceAtLeast(1)
+                FloatArray(size)
+            }
+        }
+
+        fun clear() {
+            hpState.fill(0f)
+            combPos.fill(0)
+            combStore.fill(0f)
+            apPos.fill(0)
+            for (buf in combBuffers) buf.fill(0f)
+            for (buf in apBuffers) buf.fill(0f)
+        }
+    }
+
     // ---- Filter ------------------------------------------------------------
 
     private fun glide(current: Float, target: Float): Float {
@@ -499,7 +871,7 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
         private const val MIN_HZ = 10f
         private const val BYTES_PER_SAMPLE = 2
 
-        /** Two cascaded second-order sections: 24 dB/octave, the usual DJ-filter slope. */
+        /** Two cascaded second-order sections: 24 dB/reference, the usual DJ-filter slope. */
         private const val STAGES = 2
 
         /** Section Qs for a maximally flat (Butterworth) fourth-order response. */
@@ -513,6 +885,20 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
 
         /** How close to a parked value counts as parked, so a glide terminates. */
         private const val SETTLED_HZ = 1f
+
+        /** The three EQ bands, as the web player's mixer has them. */
+        private const val EQ_BANDS = 3
+        private const val EQ_LOW_HZ = 250f
+        private const val EQ_MID_HZ = 1_000f
+        private const val EQ_MID_Q = 0.6f
+        private const val EQ_HIGH_HZ = 4_000f
+
+        /** A band's range: a full kill is -12 dB in the styles; the mixer's knobs stop at +6. */
+        const val MIN_EQ_DB = -24f
+        const val MAX_EQ_DB = 6f
+
+        /** How close to a target a band must be to count as settled. */
+        private const val SETTLED_DB = 0.05f
 
         /** Keeps `tan` away from its pole at Nyquist. */
         private const val MAX_CUTOFF_FRACTION = 0.45f
@@ -535,6 +921,16 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
 
         /** Mirrors [com.music.bitchord.playback.smart.MAX_ECHO_SECONDS]; bounds the ring. */
         private const val MAX_ECHO_SECONDS = 1f
+
+        /** Schroeder wash-out reverb tuning: clean sub-bass, warm damped tail. */
+        private val REVERB_COMBS = intArrayOf(1116, 1188, 1277, 1356)
+        private val REVERB_ALLPASS = intArrayOf(556, 441)
+        private const val REVERB_STEREO_SPREAD = 23
+        private const val REVERB_FEEDBACK = 0.78f
+        private const val REVERB_ALLPASS_GAIN = 0.5f
+        private const val REVERB_WET = 0.45f
+        private const val REVERB_HP_HZ = 220f
+        private const val REVERB_DAMP_HZ = 4_500f
 
         /** The coefficient of a one-pole smoother with its corner at [hz]. */
         private fun onePole(hz: Float, sampleRate: Int): Float =
@@ -566,6 +962,10 @@ interface TransitionFilters {
     fun incomingLeadMs(): Long = 0L
     fun outgoingLeadMs(): Long = 0L
 
+    /** Each side's three-band EQ, in dB — see [TransitionFilterProcessor.setEq]. */
+    fun incomingEq(lowDb: Float, midDb: Float, highDb: Float) = Unit
+    fun outgoingEq(lowDb: Float, midDb: Float, highDb: Float) = Unit
+
     /** Echo out on each side's sink — see [TransitionFilterProcessor.setEcho]. */
     fun incomingEcho(delaySeconds: Float, send: Float, dry: Float) = Unit
     fun outgoingEcho(delaySeconds: Float, send: Float, dry: Float) = Unit
@@ -573,10 +973,27 @@ interface TransitionFilters {
     /** Drops any echo on either sink. Called whenever a transition ends, however it ended. */
     fun parkEchoes() = Unit
 
+    /** Wash-out reverb on each side's sink — see [TransitionFilterProcessor.setReverb]. */
+    fun incomingReverb(send: Float, dry: Float = 1f) = Unit
+    fun outgoingReverb(send: Float, dry: Float = 1f) = Unit
+
+    /** Drops any reverb on either sink. Called whenever a transition ends, however it ended. */
+    fun parkReverbs() = Unit
+
+    /** Stem levels (0..1) on each side's sink when Automix drives [KaraokeProcessor]. */
+    fun incomingStems(drums: Float, bass: Float, other: Float, vocals: Float) = Unit
+    fun outgoingStems(drums: Float, bass: Float, other: Float, vocals: Float) = Unit
+
+    /** Resets both sides' stem levels back to unity when manual Karaoke is off. */
+    fun resetStems() = Unit
+
     /** Parks both. Called whenever a transition ends, however it ended. */
     fun open() {
         incoming(TransitionFilterProcessor.OPEN_HZ, TransitionFilterProcessor.OFF_HZ)
         outgoing(TransitionFilterProcessor.OPEN_HZ, TransitionFilterProcessor.OFF_HZ)
+        incomingEq(0f, 0f, 0f)
+        outgoingEq(0f, 0f, 0f)
+        resetStems()
     }
 
     /** For callers with no audio sink to filter — tests, and the default wiring. */

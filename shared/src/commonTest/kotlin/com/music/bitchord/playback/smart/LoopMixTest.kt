@@ -308,4 +308,53 @@ class LoopMixTest {
     fun noMaskAndNoLyricsMeansNoLoop() {
         assertNull(plan(analysis(120.0, 200.0), analysis(120.0, 180.0), null, null))
     }
+
+    @Test
+    fun plansSampleBuildupWithHalvingSlicesAndInstantDropClock() {
+        val out = analysis(100.0, 200.0)
+        val inn = analysis(128.0, 180.0)
+        val p = assertNotNull(LoopMix.planSampleBuildup(out, 200.0, inn, 180.0, 0.0, clear))
+        assertEquals(LoopMix.Mode.SAMPLE_BUILDUP, p.mode)
+        assertEquals(4, p.totalBars)
+        assertEquals(0.5, p.breathBeats, 1e-9)
+        assertEquals(listOf(4.0, 2.0, 1.0, 0.5), p.outSlices.map { it.lengthBeats })
+        assertEquals(listOf(0.0, 4.0, 8.0, 12.0), p.outSlices.map { it.fromBeats })
+        assertEquals(listOf(4.0, 8.0, 12.0, 15.5), p.outSlices.map { it.toBeats })
+        assertEquals(128.0, p.targetBpm, 1e-9)
+
+        val clock = LoopMix.Clock(p)
+        assertEquals(16, clock.beats)
+        assertEquals(LoopMix.SETTLE_BARS_BUILDUP * 4, clock.settleBeats)
+        assertEquals(clock.releaseAt, clock.handoffAt, 1e-9)
+        assertEquals(p.out.bpm, clock.tempo(0), 1e-9)
+        assertEquals(p.out.bpm, clock.tempo(clock.beats - 1), 1e-9)
+        assertEquals(p.inn.bpm, clock.tempo(clock.beats), 1e-9)
+        assertEquals(p.inn.loopStart + (clock.elementAt - clock.releaseAt), clock.elementTrackTime, 1e-9)
+
+        // Slice wrapping inside each active segment (beat 10.25 sits in the 1-beat slice 8..12)
+        val outAt10_25 = assertNotNull(LoopMix.positionAt(clock, LoopMix.Side.OUT, clock.beatTimes[10] + 0.25 * p.out.beatSec))
+        assertEquals(p.out.loopStart + 0.25 * p.out.beatSec, outAt10_25, 1e-6)
+        // Beat 13.75 sits in the 0.5-beat slice 12..15.5 -> wraps to 0.25 beat into loopStart
+        val outAt13_75 = assertNotNull(LoopMix.positionAt(clock, LoopMix.Side.OUT, clock.beatTimes[13] + 0.75 * p.out.beatSec))
+        assertEquals(p.out.loopStart + 0.25 * p.out.beatSec, outAt13_75, 1e-6)
+        assertNull(LoopMix.positionAt(clock, LoopMix.Side.OUT, clock.releaseAt))
+
+        // Incoming is silent before releaseAt and advances linearly from loopStart after
+        assertNull(LoopMix.positionAt(clock, LoopMix.Side.IN, clock.releaseAt - 0.1))
+        assertEquals(p.inn.loopStart, LoopMix.positionAt(clock, LoopMix.Side.IN, clock.releaseAt)!!, 1e-9)
+        assertEquals(clock.elementTrackTime, LoopMix.positionAt(clock, LoopMix.Side.IN, clock.elementAt)!!, 1e-9)
+    }
+
+    @Test
+    fun sampleBuildupAllowsSungFallbackOnlyWhenRequested() {
+        val sungEverywhere = listOf(LoopMix.Span(0.0, 200.0))
+        val out = analysis(95.0, 200.0)
+        val inn = analysis(126.0, 180.0)
+        assertNull(LoopMix.planSampleBuildup(out, 200.0, inn, 180.0, 0.0, sungEverywhere, allowSungFallback = false))
+        val fallback = assertNotNull(
+            LoopMix.planSampleBuildup(out, 200.0, inn, 180.0, 0.0, sungEverywhere, allowSungFallback = true),
+        )
+        assertEquals(LoopMix.Mode.SAMPLE_BUILDUP, fallback.mode)
+        assertTrue(fallback.out.bars in listOf(1, 2))
+    }
 }

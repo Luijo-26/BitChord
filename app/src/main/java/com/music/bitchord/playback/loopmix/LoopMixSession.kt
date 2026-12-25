@@ -66,7 +66,11 @@ class LoopMixSession private constructor(
      * alignment inserts makes up the rest.
      */
     fun planIncomingStart() {
-        inStartAt = STARTUP_LEAD
+        inStartAt = if (plan.mode == LoopMix.Mode.SAMPLE_BUILDUP) {
+            (clock.elementAt - handoverTrack).coerceIn(STARTUP_LEAD, max(STARTUP_LEAD, clock.elementAt - 4.5))
+        } else {
+            STARTUP_LEAD
+        }
         inStartTrack = max(0.0, handoverTrack - (clock.elementAt - inStartAt))
     }
 
@@ -147,6 +151,92 @@ class LoopMixSession private constructor(
 
             fun samplesOf(region: LoopRegion, trackSeconds: Double) = (trackSeconds - region.start) * sr
 
+            val h = LoopMix.HANDOVER_SEC
+            if (plan.mode == LoopMix.Mode.SAMPLE_BUILDUP) {
+                val outLoopStartSample = samplesOf(outRegion, plan.out.loopStart)
+                val outKnotFrames = DoubleArray(beats + 1) { clock.beatTimes[it] * sr }
+                val outKnotPositions = DoubleArray(beats + 1) { outLoopStartSample + it * plan.out.beatSec * sr }
+                renderer.setDeck(
+                    LoopMixRenderer.OUT,
+                    LoopMixRenderer.DeckSetup(
+                        left = outRegion.left,
+                        right = outRegion.right,
+                        regionStart = outRegion.start,
+                        loopStart = outLoopStartSample.roundToLong(),
+                        loopEnd = samplesOf(outRegion, plan.out.loopEnd).roundToLong(),
+                        releaseAt = 1e18,
+                        knotFrames = outKnotFrames,
+                        knotPositions = outKnotPositions,
+                        runOn = false,
+                        stopAt = clock.releaseAt + 0.05,
+                        preroll = 0.4,
+                        level = 1f,
+                    ),
+                )
+                if (plan.outSlices.isNotEmpty()) {
+                    val beatSamples = plan.out.beatSec * sr
+                    val srcStartSample = outLoopStartSample.roundToLong()
+                    val fromArr = LongArray(plan.outSlices.size)
+                    val toArr = LongArray(plan.outSlices.size)
+                    val startArr = LongArray(plan.outSlices.size)
+                    val lenArr = LongArray(plan.outSlices.size)
+                    for (i in plan.outSlices.indices) {
+                        val s = plan.outSlices[i]
+                        fromArr[i] = srcStartSample + (s.fromBeats * beatSamples).roundToLong()
+                        toArr[i] = srcStartSample + (s.toBeats * beatSamples).roundToLong()
+                        startArr[i] = srcStartSample
+                        lenArr[i] = (s.lengthBeats * beatSamples).roundToLong().coerceAtLeast(1L)
+                    }
+                    renderer.setSlices(LoopMixRenderer.OUT, fromArr, toArr, startArr, lenArr)
+                }
+
+                val inCueSample = samplesOf(inRegion, plan.inn.loopStart)
+                val inEndSample = samplesOf(inRegion, clock.elementTrackTime)
+                renderer.setDeck(
+                    LoopMixRenderer.IN,
+                    LoopMixRenderer.DeckSetup(
+                        left = inRegion.left,
+                        right = inRegion.right,
+                        regionStart = inRegion.start,
+                        loopStart = 0L,
+                        loopEnd = 0L,
+                        releaseAt = 0.0,
+                        knotFrames = doubleArrayOf(clock.releaseAt * sr, clock.elementAt * sr),
+                        knotPositions = doubleArrayOf(inCueSample, inEndSample),
+                        runOn = true,
+                        stopAt = clock.elementAt + 2.0,
+                        preroll = 0.4,
+                        level = inLevel,
+                    ),
+                )
+                val cutStart = (clock.releaseAt - max(h, plan.breathBeats * plan.out.beatSec))
+                    .coerceAtLeast(clock.enterEnd + 0.1)
+                renderer.setEnvelope(
+                    LoopMixRenderer.OUT, LoopMixRenderer.KIND_GAIN,
+                    doubleArrayOf(-h, 0.0, cutStart, clock.releaseAt),
+                    floatArrayOf(0f, 1f, 0.92f, 0f),
+                )
+                renderer.setEnvelope(
+                    LoopMixRenderer.OUT, LoopMixRenderer.KIND_LOW_DB,
+                    doubleArrayOf(clock.enterEnd, cutStart),
+                    floatArrayOf(0f, LoopMix.BASS_CUT_DB.toFloat()),
+                )
+                renderer.setEnvelope(
+                    LoopMixRenderer.OUT, LoopMixRenderer.KIND_HIGH_PASS_HZ,
+                    doubleArrayOf(clock.enterEnd, cutStart),
+                    floatArrayOf(LoopMix.HIGH_PASS_FROM_HZ.toFloat(), 1600f),
+                    exponential = true,
+                )
+                renderer.setEnvelope(
+                    LoopMixRenderer.IN, LoopMixRenderer.KIND_GAIN,
+                    doubleArrayOf(clock.releaseAt - 0.01, clock.releaseAt - 0.004, clock.releaseAt),
+                    floatArrayOf(0f, 0f, 1f),
+                )
+                renderer.prepare()
+                renderer.setFadeOut(LoopMixRenderer.IN, clock.elementTrackTime)
+                return LoopMixSession(plan, clock, outId, inId, renderer, sampleRate).also { it.planIncomingStart() }
+            }
+
             // Outgoing: its loop, knot by knot, looping forever (it stops at the release).
             val outKnotFrames = DoubleArray(beats + 1) { clock.beatTimes[it] * sr }
             val outKnotPositions = DoubleArray(beats + 1) { samplesOf(outRegion, clock.outPositionAt(it)) }
@@ -190,7 +280,6 @@ class LoopMixSession private constructor(
 
             // Gains: the outgoing deck takes over from its song, the incoming loop
             // rises over the entry and the ramp, the outgoing one falls away.
-            val h = LoopMix.HANDOVER_SEC
             renderer.setEnvelope(
                 LoopMixRenderer.OUT, LoopMixRenderer.KIND_GAIN,
                 doubleArrayOf(-h, 0.0, clock.enterEnd, clock.rampEnd, clock.releaseAt),

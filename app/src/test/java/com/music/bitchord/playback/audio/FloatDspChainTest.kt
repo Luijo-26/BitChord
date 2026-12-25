@@ -276,7 +276,7 @@ class FloatDspChainTest {
 
         transition.process(block)
 
-        // 5 kHz is 10x above 500 Hz cutoff; with 24 dB/octave it should be heavily attenuated
+        // 5 kHz is 10x above 500 Hz cutoff; with 24 dB/reference it should be heavily attenuated
         var peakOut = 0f
         for (f in 512 until frames) {
             val amp = abs(block.samples[f * 2])
@@ -557,5 +557,100 @@ class FloatDspChainTest {
             chain.process(block)
             assertTrue("Array reference must be preserved across iterations", block.samples === arrayRef)
         }
+    }
+
+    @Test
+    fun `transition filter reverb parked is bit exact`() {
+        val filter = TransitionFilterProcessor()
+        filter.configure(sampleRate, 2)
+        val frames = 256
+        val source = FloatArray(frames * 2) { i ->
+            sin(2.0 * PI * 440.0 * (i / 2) / sampleRate).toFloat() * 0.5f
+        }
+        val block = AudioBlock(channelCount = 2, capacityFrames = frames)
+        source.copyInto(block.samples)
+        block.reset(frames)
+
+        filter.process(block)
+
+        assertFalse(filter.isReverbing)
+        for (i in source.indices) {
+            assertEquals("sample $i", source[i], block.samples[i], 0f)
+        }
+    }
+
+    @Test
+    fun `transition filter reverb produces decaying stereo wet tail`() {
+        val filter = TransitionFilterProcessor()
+        filter.configure(sampleRate, 2)
+        val frames = 512
+        val block = AudioBlock(channelCount = 2, capacityFrames = frames)
+
+        // Feed a burst of high-passed stereo signal into the reverb send.
+        filter.setReverb(send = 0.6f, dry = 1f)
+        repeat(6) { b ->
+            for (f in 0 until frames) {
+                val n = b * frames + f
+                val s = sin(2.0 * PI * 880.0 * n / sampleRate).toFloat() * 0.6f
+                block.samples[f * 2] = s
+                block.samples[f * 2 + 1] = s
+            }
+            block.reset(frames)
+            filter.process(block)
+        }
+        assertTrue(filter.isReverbing)
+
+        // Cut dry + send and inspect the wet tail across silence blocks.
+        filter.setReverb(send = 0f, dry = 0f)
+        var earlyL = 0.0
+        var earlyR = 0.0
+        repeat(6) {
+            block.samples.fill(0f)
+            block.reset(frames)
+            filter.process(block)
+            for (f in 0 until frames) {
+                val l = block.samples[f * 2]
+                val r = block.samples[f * 2 + 1]
+                assertFalse("Reverb tail L must not be NaN", l.isNaN())
+                assertFalse("Reverb tail R must not be NaN", r.isNaN())
+                assertFalse("Reverb tail L must not be Infinite", l.isInfinite())
+                assertFalse("Reverb tail R must not be Infinite", r.isInfinite())
+                earlyL += l * l
+                earlyR += r * r
+            }
+        }
+        repeat(30) {
+            block.samples.fill(0f)
+            block.reset(frames)
+            filter.process(block)
+        }
+        var lateEnergy = 0.0
+        repeat(6) {
+            block.samples.fill(0f)
+            block.reset(frames)
+            filter.process(block)
+            for (f in 0 until frames) {
+                val l = block.samples[f * 2]
+                val r = block.samples[f * 2 + 1]
+                lateEnergy += l * l + r * r
+            }
+        }
+        val earlyEnergy = earlyL + earlyR
+        assertTrue("Expected non-zero left wet tail, got $earlyL", earlyL > 1e-4)
+        assertTrue("Expected non-zero right wet tail, got $earlyR", earlyR > 1e-4)
+        assertTrue("Expected wet tail to decay (early=$earlyEnergy, late=$lateEnergy)", lateEnergy < earlyEnergy)
+    }
+
+    @Test
+    fun `dspNeedsLimiter returns true when reverb is engaged`() {
+        assertTrue(
+            dspNeedsLimiter(
+                equalizerShaping = false,
+                spatialEnabled = false,
+                transitionFiltering = false,
+                echoEngaged = false,
+                reverbEngaged = true,
+            ),
+        )
     }
 }

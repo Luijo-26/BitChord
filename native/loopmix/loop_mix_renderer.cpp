@@ -73,7 +73,98 @@ int64_t Deck::sampleAt(int64_t unwrapped) const {
   return (index >= 0 && index < int64_t(left.size())) ? index : -1;
 }
 
+void Deck::readSample(int64_t unwrapped, int sampleRate, float& outL, float& outR) const {
+  const int64_t size = int64_t(left.size());
+  if (size <= 0) {
+    outL = 0.f;
+    outR = 0.f;
+    return;
+  }
+  const int64_t baseFade = std::max<int64_t>(1, int64_t(double(sampleRate) * 0.003));
+  if (slices.empty()) {
+    const int64_t length = loopEnd - loopStart;
+    if (length > 0 && unwrapped >= loopEnd && unwrapped < int64_t(releaseAt)) {
+      const int64_t pos = (unwrapped - loopStart) % length;
+      const int64_t idx = loopStart + pos;
+      if (idx >= 0 && idx < size) {
+        outL = left[idx];
+        outR = right[idx];
+        const int64_t fadeLen = std::min(baseFade, std::max<int64_t>(1, length / 4));
+        const int64_t tailIdx = loopEnd + pos;
+        if (pos < fadeLen && tailIdx >= 0 && tailIdx < size) {
+          const float alpha = float(pos) / float(fadeLen);
+          outL = outL * alpha + left[tailIdx] * (1.f - alpha);
+          outR = outR * alpha + right[tailIdx] * (1.f - alpha);
+        }
+      } else {
+        outL = 0.f;
+        outR = 0.f;
+      }
+      return;
+    }
+    const int64_t idx = sampleAt(unwrapped);
+    if (idx >= 0 && idx < size) {
+      outL = left[idx];
+      outR = right[idx];
+    } else {
+      outL = 0.f;
+      outR = 0.f;
+    }
+    return;
+  }
+
+  if (unwrapped < slices.front().fromUnwrapped) {
+    const int64_t idx = slices.front().srcStart + (unwrapped - slices.front().fromUnwrapped);
+    if (idx >= 0 && idx < size) {
+      outL = left[idx];
+      outR = right[idx];
+    } else {
+      outL = 0.f;
+      outR = 0.f;
+    }
+    return;
+  }
+
+  for (const LoopSlice& s : slices) {
+    if (unwrapped >= s.fromUnwrapped && unwrapped < s.toUnwrapped) {
+      if (s.srcLength <= 0) {
+        outL = 0.f;
+        outR = 0.f;
+        return;
+      }
+      const int64_t rel = unwrapped - s.fromUnwrapped;
+      const int64_t pos = rel % s.srcLength;
+      const int64_t idx = s.srcStart + pos;
+      if (idx >= 0 && idx < size) {
+        outL = left[idx];
+        outR = right[idx];
+        const int64_t fadeLen = std::min(baseFade, std::max<int64_t>(1, s.srcLength / 4));
+        const int64_t tailIdx = s.srcStart + s.srcLength + pos;
+        if (rel >= s.srcLength && pos < fadeLen && tailIdx >= 0 && tailIdx < size) {
+          const float alpha = float(pos) / float(fadeLen);
+          outL = outL * alpha + left[tailIdx] * (1.f - alpha);
+          outR = outR * alpha + right[tailIdx] * (1.f - alpha);
+        }
+      } else {
+        outL = 0.f;
+        outR = 0.f;
+      }
+      return;
+    }
+  }
+  outL = 0.f;
+  outR = 0.f;
+}
+
 double Deck::trackSecondsAt(double unwrapped, double sampleRate) const {
+  if (!slices.empty()) {
+    for (const LoopSlice& s : slices) {
+      if (unwrapped >= double(s.fromUnwrapped) && unwrapped < double(s.toUnwrapped) && s.srcLength > 0) {
+        const double position = double(s.srcStart) + std::fmod(unwrapped - double(s.fromUnwrapped), double(s.srcLength));
+        return regionStart + position / sampleRate;
+      }
+    }
+  }
   double position = unwrapped;
   const double length = double(loopEnd - loopStart);
   if (length > 0 && unwrapped >= double(loopEnd)) {
@@ -178,9 +269,7 @@ void Renderer::renderDeck(Deck& deck, int64_t frame, int frames) {
     }
     const int64_t first = int64_t(std::llround(deck.readPos)) - seekLength;
     for (int i = 0; i < seekLength; ++i) {
-      const int64_t index = deck.sampleAt(first + i);
-      inLeft_[i] = index >= 0 ? deck.left[index] : 0.f;
-      inRight_[i] = index >= 0 ? deck.right[index] : 0.f;
+      deck.readSample(first + i, sampleRate_, inLeft_[i], inRight_[i]);
     }
     float* seekInput[2] = {inLeft_.data(), inRight_.data()};
     deck.stretch.reset();
@@ -215,9 +304,7 @@ void Renderer::renderDeck(Deck& deck, int64_t frame, int frames) {
   }
   const int64_t readFrom = int64_t(deck.readPos);
   for (int i = 0; i < inputSamples; ++i) {
-    const int64_t index = deck.sampleAt(readFrom + i);
-    inLeft_[i] = index >= 0 ? deck.left[index] : 0.f;
-    inRight_[i] = index >= 0 ? deck.right[index] : 0.f;
+    deck.readSample(readFrom + i, sampleRate_, inLeft_[i], inRight_[i]);
   }
   deck.readPos += inputSamples;
 
