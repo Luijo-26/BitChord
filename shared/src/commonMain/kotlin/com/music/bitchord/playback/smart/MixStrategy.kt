@@ -39,6 +39,14 @@ data class PairFacts(
     val barsAvailable: Int,
     val outId: String,
     val inId: String,
+    /** The incoming song opens with a melodic/non-drum intro before its beat drops. */
+    val hasMelodicIntro: Boolean = false,
+    /** The incoming song opens with prominent vocals before its beat drops. */
+    val vocalIntro: Boolean = false,
+    /** Full 4-stem separation is available on this device for Automix transitions. */
+    val stemsReady: Boolean = false,
+    /** At least vocals-stem separation is available on this device for Automix transitions. */
+    val vocalsStemReady: Boolean = false,
 )
 
 data class MixDecision(
@@ -90,6 +98,26 @@ object MixStrategy {
             },
         ),
         Strategy(
+            name = "crossover",
+            why = "different tempi: crossover bridge keeps the groove",
+            applies = {
+                !it.beatLocked && it.outGrid && !it.soft && (
+                    it.hasMelodicIntro ||
+                        (!it.keysClash && it.stemsReady) ||
+                        (it.vocalIntro && (it.stemsReady || it.vocalsStemReady)) ||
+                        (it.keysClash && it.strongEntry)
+                    )
+            },
+            candidates = {
+                listOf(
+                    MixStyleId.MELODIC_BRIDGE to if (it.hasMelodicIntro) 3 else 0,
+                    MixStyleId.BREAKDOWN_HANDOFF to if (!it.keysClash && it.stemsReady) 2 else 0,
+                    MixStyleId.VOCAL_BRIDGE to if (it.vocalIntro && (it.stemsReady || it.vocalsStemReady)) 2 else 0,
+                    MixStyleId.TENSION_CUT to if (it.keysClash && it.strongEntry) 2 else 0,
+                )
+            },
+        ),
+        Strategy(
             name = "phrase",
             why = "tempi too far apart to match: placed on the phrase",
             applies = { it.outGrid && !it.soft },
@@ -127,12 +155,15 @@ object MixStrategy {
         return if (tied.size == 1) tied[0].first else tied[(pairHash(f.outId, f.inId) % tied.size).toInt()].first
     }
 
-    fun select(f: PairFacts): MixDecision {
+    fun select(f: PairFacts, forcedStyle: MixStyleId? = null): MixDecision {
         if (f.runwaySec < MIN_RUNWAY_SEC) {
             return MixDecision(
                 MixStyles[MixStyleId.SEAM], MixStyleId.SEAM, "refused",
                 "${(f.runwaySec * 10).toInt() / 10.0} s left: gapless",
             )
+        }
+        if (forcedStyle != null) {
+            return MixDecision(MixStyles[forcedStyle], forcedStyle, "manual", "selected in settings")
         }
         if (!f.haveAnalysis) {
             return MixDecision(MixStyles[MixStyleId.CROSSFADE], MixStyleId.CROSSFADE, "fallback", "not analysed in time")

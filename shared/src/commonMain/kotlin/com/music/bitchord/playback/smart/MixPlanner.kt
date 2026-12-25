@@ -62,6 +62,12 @@ data class MixPlanInput(
     val maxBars: Int = 16,
     /** Set to make this join gapless whatever the analysis says (the same album, a late seek). */
     val seamReason: String? = null,
+    /** Full 4-stem separation is available for Automix transition windows. */
+    val stemsReady: Boolean = false,
+    /** At least vocals-stem separation is available for Automix transition windows. */
+    val vocalsStemReady: Boolean = false,
+    /** Optional manual override selected in Settings for testing a specific style. */
+    val forcedStyle: MixStyleId? = null,
 )
 
 data class MixPlan(
@@ -303,6 +309,87 @@ object MixPlanner {
         return min(safe, max(0.0, outro - blendInputSec - IN_TAIL_GUARD_SEC))
     }
 
+    /**
+     * Finds where the incoming song's beat actually drops after a melodic or
+     * sparse opening, or null when the song comes in with low end right away.
+     */
+    fun introDropSec(
+        into: TrackAnalysis,
+        inStart: Double,
+        inGrid: MixGrid?,
+        inDur: Double,
+    ): Double? {
+        val minDrop = inStart + 2.5
+        val maxDrop = min(inStart + 24.0, if (inDur > 0) inDur * 0.35 else inStart + 24.0)
+        if (maxDrop <= minDrop) return null
+
+        val curve = into.lowEnergyCurve
+        if (curve.size >= 4) {
+            val energies = curve.mapNotNull { sample ->
+                sample.energy.takeIf { sample.time.isFinite() && it.isFinite() && it >= 0.0 }
+            }.sorted()
+            val lowRef = energies.getOrNull(((energies.size - 1) * 0.9).toInt()) ?: 0.0
+            if (lowRef > 1e-9) {
+                fun avgLow(from: Double, to: Double): Double? {
+                    var sum = 0.0
+                    var count = 0
+                    for (sample in curve) {
+                        if (!sample.time.isFinite() || sample.time < from || sample.time >= to) continue
+                        if (!sample.energy.isFinite() || sample.energy < 0.0) continue
+                        sum += sample.energy
+                        count++
+                    }
+                    return if (count > 0) sum / count else null
+                }
+                val candidate = curve.firstOrNull { sample ->
+                    val t = sample.time
+                    if (!t.isFinite() || t !in minDrop..maxDrop) return@firstOrNull false
+                    val before = avgLow(max(inStart, t - 1.5), t) ?: return@firstOrNull false
+                    val after = avgLow(t, t + 1.5) ?: return@firstOrNull false
+                    before < 0.35 * lowRef && after >= 0.65 * lowRef
+                }?.time
+                if (candidate != null) {
+                    val downbeats = into.headBeats?.downbeats?.takeIf { it.isNotEmpty() } ?: into.downbeats
+                    val snapped = downbeats
+                        .filter { it.isFinite() && it in minDrop..maxDrop && abs(it - candidate) <= 0.6 }
+                        .minByOrNull { abs(it - candidate) }
+                    return snapped ?: candidate
+                }
+            }
+        }
+
+        val mixInDrop = into.mixInCandidates
+            .firstOrNull { (it.type == "intro_drop" || it.type == "main_drop") && it.time in minDrop..maxDrop }
+            ?.time
+        if (mixInDrop != null) return mixInDrop
+
+        return into.introEndTime.takeIf {
+            it in minDrop..maxDrop && into.energyCurve.isNotEmpty() && energyAt(into, inGrid, inStart) < 0.55
+        }
+    }
+
+    private fun alignIncomingDropCue(
+        style: MixStyle,
+        introDrop: Double,
+        inStart: Double,
+        into: TrackAnalysis,
+        durationSec: Double,
+        inDur: Double,
+    ): Pair<Double, Double> {
+        val targetDropFrac = style.bassSwapAt ?: 0.75
+        val baseStartFrac = style.inStartsAt
+        val preDropWindow = max(0.5, (targetDropFrac - baseStartFrac) * durationSec)
+        val availableIntro = introDrop - inStart
+        return if (availableIntro >= preDropWindow) {
+            val mixIn = clampMixIn(introDrop - preDropWindow, into, durationSec * (1 - baseStartFrac), inDur)
+            mixIn to (baseStartFrac * durationSec)
+        } else {
+            val mixIn = clampMixIn(inStart, into, durationSec * (1 - baseStartFrac), inDur)
+            val delay = (targetDropFrac * durationSec - availableIntro).coerceIn(0.0, 0.8 * durationSec)
+            mixIn to delay
+        }
+    }
+
     fun plan(input: MixPlanInput): MixPlan {
         val out = input.out
         val into = input.into
@@ -344,6 +431,12 @@ object MixPlanner {
         val inConf = if (haveAnalysis) into.headBeats?.confidence else null
         val outKey = camelot(out.key)
         val inKey = camelot(into.key)
+        val introDrop = if (haveAnalysis) introDropSec(into, inStart, inGrid, inDur) else null
+        val hasMelodicIntro = introDrop != null && (introDrop - inStart) >= 2.5
+        val introVocalWindowEnd = min(inStart + 8.0, introDrop ?: (inStart + 8.0))
+        val vocalIntro = haveAnalysis &&
+            (sungShare(into.vocalWindows, inStart, introVocalWindowEnd) ?: 0.0) >= 0.35 &&
+            (introDrop == null || introDrop - inStart >= 2.0)
         val facts = PairFacts(
             haveAnalysis = haveAnalysis,
             outGrid = outGrid != null,
@@ -360,11 +453,15 @@ object MixPlanner {
             barsAvailable = barsAvailable,
             outId = input.outId,
             inId = input.inId,
+            hasMelodicIntro = hasMelodicIntro,
+            vocalIntro = vocalIntro,
+            stemsReady = input.stemsReady,
+            vocalsStemReady = input.vocalsStemReady,
         )
 
         var decision = input.seamReason?.let {
             MixDecision(MixStyles[MixStyleId.SEAM], MixStyleId.SEAM, "seam", it)
-        } ?: MixStrategy.select(facts)
+        } ?: MixStrategy.select(facts, input.forcedStyle)
         val outBpm = outGrid?.bpm ?: 0.0
         val inBpm = inGrid?.bpm ?: 0.0
 
@@ -383,8 +480,10 @@ object MixPlanner {
         // --- a grid style: on the outgoing song's bars ---
         if (decision.style.onGrid && outGrid != null) {
             val style = decision.style
+            val matchTempo = style.beatMatched && beatLocked
+            val useRate = if (matchTempo) rate else 1.0
             var cap = minOf(style.bars ?: 8, input.maxBars, barsAvailable)
-            if (style.beatMatched) cap = min(cap, effectiveBlendBars(cap, outGrid.confidence, inGrid?.confidence ?: 0.0))
+            if (matchTempo) cap = min(cap, effectiveBlendBars(cap, outGrid.confidence, inGrid?.confidence ?: 0.0))
             var bars = BAR_STEPS.firstOrNull { it <= cap } ?: 0
             var blendIn = bars * outGrid.barSec
 
@@ -405,12 +504,12 @@ object MixPlanner {
             }
             if (bars > 0 && exits.isNotEmpty()) {
                 val durationSec = blendIn
-                val inSpan = if (style.beatMatched) durationSec * rate else durationSec * (1 - style.inStartsAt)
+                val inSpan = if (matchTempo) durationSec * useRate else durationSec * (1 - style.inStartsAt)
                 // entries: beat-matched, the phrase before the incoming song's full energy (and phrases
                 // around it); otherwise its first downbeat, at its own tempo
                 val inAnchor: Double
                 val entries: List<Double>
-                if (style.beatMatched && inGrid != null) {
+                if (matchTempo && inGrid != null) {
                     inAnchor = naturalEntry(into, inGrid, inSpan)
                     entries = (listOf(0, -1, 1).map { inAnchor + it * inGrid.phraseSec } + inGrid.downbeatSec)
                         .filter { it >= inGrid.downbeatSec - 1e-6 }
@@ -441,44 +540,75 @@ object MixPlanner {
                 }
 
                 var mixIn = bestY
-                val clamped = clampMixIn(mixIn, into, inSpan, inDur)
-                mixIn = if (clamped < mixIn && inGrid != null) {
-                    // pulled earlier for a short song: back by whole phrases (or bars), so the beats keep their phase
-                    val over = mixIn - clamped
-                    val byPhrase = mixIn - ceil(over / inGrid.phraseSec) * inGrid.phraseSec
-                    val byBar = mixIn - ceil(over / inGrid.barSec) * inGrid.barSec
-                    if (byPhrase >= 0) byPhrase else if (byBar >= 0) byBar else clamped
+                var inStartDelaySec = style.inStartsAt * durationSec
+                if (style.alignIncomingDrop && introDrop != null) {
+                    val (alignedMixIn, alignedDelay) = alignIncomingDropCue(
+                        style = style,
+                        introDrop = introDrop,
+                        inStart = inStart,
+                        into = into,
+                        durationSec = durationSec,
+                        inDur = inDur,
+                    )
+                    mixIn = alignedMixIn
+                    inStartDelaySec = alignedDelay
                 } else {
-                    clamped
+                    val clamped = clampMixIn(mixIn, into, inSpan, inDur)
+                    mixIn = if (clamped < mixIn && inGrid != null) {
+                        // pulled earlier for a short song: back by whole phrases (or bars), so the beats keep their phase
+                        val over = mixIn - clamped
+                        val byPhrase = mixIn - ceil(over / inGrid.phraseSec) * inGrid.phraseSec
+                        val byBar = mixIn - ceil(over / inGrid.barSec) * inGrid.barSec
+                        if (byPhrase >= 0) byPhrase else if (byBar >= 0) byBar else clamped
+                    } else {
+                        clamped
+                    }
                 }
 
                 return MixPlan(
                     style = style, decision = decision, facts = facts,
                     mixOutSec = bestX, mixInSec = mixIn,
-                    inStartDelaySec = style.inStartsAt * durationSec,
+                    inStartDelaySec = inStartDelaySec,
                     durationSec = durationSec,
-                    rate = if (style.beatMatched) rate else 1.0,
+                    rate = useRate,
                     bars = bars, beatSec = outGrid.beatSec, bassSwapAt = style.bassSwapAt,
                     outBpm = outBpm, inBpm = inBpm,
                 )
             }
-            // no bar fits: a short crossfade instead
-            decision = decision.copy(style = MixStyles[MixStyleId.CROSSFADE], substitute = "no-room ${style.id.id} → crossfade")
+            // no bar fits: a short crossfade instead, unless manually forced for testing
+            if (input.forcedStyle == null) {
+                decision = decision.copy(style = MixStyles[MixStyleId.CROSSFADE], substitute = "no-room ${style.id.id} → crossfade")
+            }
         }
 
-        // --- an off-grid style: a time-based blend into the audible end ---
-        val style = if (decision.style.onGrid) MixStyles[MixStyleId.CROSSFADE] else decision.style
+        // --- an off-grid style (or a manually forced on-grid style without a usable grid) ---
+        val keepForced = input.forcedStyle != null
+        val style = if (decision.style.onGrid && !keepForced) MixStyles[MixStyleId.CROSSFADE] else decision.style
         if (style != decision.style) {
             decision = decision.copy(style = style, substitute = "no-grid ${decision.style.id.id} → crossfade")
         }
-        val durationSec = max(0.5, minOf(style.seconds ?: 8.0, fadeCap, runwaySec))
+        val fallbackDuration = if (style.onGrid) (style.bars ?: 4) * 2.0 else (style.seconds ?: 8.0)
+        val durationSec = max(0.5, minOf(fallbackDuration, fadeCap, runwaySec))
+        val (mixIn, inStartDelaySec) = if (style.alignIncomingDrop && introDrop != null) {
+            alignIncomingDropCue(
+                style = style,
+                introDrop = introDrop,
+                inStart = inStart,
+                into = into,
+                durationSec = durationSec,
+                inDur = inDur,
+            )
+        } else {
+            clampMixIn(inStart, into, durationSec, inDur) to (style.inStartsAt * durationSec)
+        }
+        val forcedBeatSec = if (keepForced && style.echoes) (outGrid?.beatSec ?: 0.5) else null
         return MixPlan(
             style = style, decision = decision, facts = facts,
             mixOutSec = max(earliest, audibleEnd - END_GUARD_SEC - durationSec),
-            mixInSec = clampMixIn(inStart, into, durationSec, inDur),
-            inStartDelaySec = style.inStartsAt * durationSec,
+            mixInSec = mixIn,
+            inStartDelaySec = inStartDelaySec,
             durationSec = durationSec, rate = 1.0,
-            bars = null, beatSec = null, bassSwapAt = style.bassSwapAt, outBpm = outBpm, inBpm = inBpm,
+            bars = null, beatSec = forcedBeatSec, bassSwapAt = style.bassSwapAt, outBpm = outBpm, inBpm = inBpm,
         )
     }
 
@@ -507,10 +637,15 @@ object MixPlanner {
         val style = plan.style
         val end = plan.mixOutSec + plan.durationSec
         val echo = plan.beatSec?.takeIf { style.echoes && it > 0 }?.let { beat ->
-            var delay = beat
+            var delay = beat * style.echoDivision
             while (delay > MAX_ECHO_SECONDS) delay /= 2
-            delay
+            delay.coerceAtLeast(0.05)
         } ?: 0.0
+        val inStartFraction = if (plan.durationSec > 0) {
+            (plan.inStartDelaySec / plan.durationSec).coerceIn(0.0, 0.85)
+        } else {
+            style.inStartsAt
+        }
         return TransitionPlan(
             markerVisible = style.id != MixStyleId.SEAM,
             reason = plan.describe,
@@ -533,7 +668,8 @@ object MixPlanner {
             policyReasons = listOfNotNull(plan.decision.strategy, plan.decision.why, plan.decision.substitute),
             mixStyle = style.id.id,
             mixStyleName = style.name,
-            inStartFraction = style.inStartsAt,
+            inStartFraction = inStartFraction,
+            usesStems = style.usesStems,
         )
     }
 }

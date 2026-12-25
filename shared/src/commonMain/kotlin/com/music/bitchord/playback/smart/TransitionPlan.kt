@@ -66,6 +66,8 @@ data class TransitionPlan(
     val mixStyleName: String = "",
     /** Where in the blend (0..1) the incoming song starts playing. */
     val inStartFraction: Double = 0.0,
+    /** Whether the chosen style drives stem levels during the transition. */
+    val usesStems: Boolean = false,
 ) {
     val fadeMs: Long get() = (fadeSeconds * 1000).roundToLong()
 }

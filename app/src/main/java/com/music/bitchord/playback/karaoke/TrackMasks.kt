@@ -38,6 +38,7 @@ class TrackMasks(private val compute: (index: Int) -> Result) : KaraokeMaskSourc
     private val windows = ConcurrentHashMap<Int, Window>()
     @Volatile private var wantedSeconds = 0.0
     @Volatile private var lastIndex = Int.MAX_VALUE
+    @Volatile private var pinnedRange: IntRange? = null
     /** How long the last window took to work out, decode included. */
     @Volatile private var computeSeconds = 0.0
 
@@ -52,14 +53,37 @@ class TrackMasks(private val compute: (index: Int) -> Result) : KaraokeMaskSourc
         wantedSeconds = seconds
     }
 
+    /** Pins a specific time span so Automix only separates the transition window. */
+    fun pinSpan(fromSeconds: Double, toSeconds: Double) {
+        val start = indexAt(fromSeconds.coerceAtLeast(0.0))
+        val end = indexAt(toSeconds.coerceAtLeast(fromSeconds.coerceAtLeast(0.0)))
+        pinnedRange = start..end
+    }
+
+    /** Releases any pinned transition span, restoring normal playhead tracking. */
+    fun clearPin() {
+        pinnedRange = null
+    }
+
+    /** True while this mask is pinned to a targeted transition window. */
+    val isPinned: Boolean get() = pinnedRange != null
+
+    /** Whether every model window covering [fromSeconds]..[toSeconds] is ready (or past track end). */
+    fun isSpanReady(fromSeconds: Double, toSeconds: Double): Boolean {
+        val start = indexAt(fromSeconds.coerceAtLeast(0.0))
+        val end = indexAt(toSeconds.coerceAtLeast(fromSeconds.coerceAtLeast(0.0)))
+        return (start..end).all { it > lastIndex || windows.containsKey(it) }
+    }
+
     /** Whether the place the sink is at has its mask. */
     val ready: Boolean get() = windowFor(wantedSeconds) != null
 
     /** One window computed, or false when there was nothing to do (or nothing yet possible). */
     fun step(): Boolean {
         if (failed) return false
+        val pinned = pinnedRange
         val playing = indexAt(wantedSeconds)
-        windows.keys.filter { it < playing }.forEach(windows::remove)
+        windows.keys.filter { it < playing && (pinned == null || it !in pinned) }.forEach(windows::remove)
         val index = neededIndices().firstOrNull { it <= lastIndex && !windows.containsKey(it) } ?: return false
         val began = System.nanoTime()
         return when (val result = compute(index)) {
@@ -97,8 +121,10 @@ class TrackMasks(private val compute: (index: Int) -> Result) : KaraokeMaskSourc
     /**
      * The window under the sink and the two after it, ~15 s of song in hand; or, with the
      * sink already past what is done, the three from where it will be once one more is.
+     * When a transition span is pinned, only that span is requested.
      */
     private fun neededIndices(): IntRange {
+        pinnedRange?.let { return it }
         val ahead = if (windowFor(wantedSeconds) != null) 0.0 else computeSeconds
         val first = indexAt(wantedSeconds + ahead)
         return first..first + 2

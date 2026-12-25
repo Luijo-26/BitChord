@@ -58,8 +58,54 @@ class KaraokeMasks(context: Context) {
     fun follow(current: Item?, next: Item?): Pair<TrackMasks?, TrackMasks?> {
         val held = order.toMap()
         order = listOfNotNull(current, next).distinctBy { it.id }.map { item ->
-            item.id to (held[item.id] ?: TrackMasks { index -> window(item, index) })
+            val masks = held[item.id] ?: TrackMasks { index -> window(item, index) }
+            masks.clearPin()
+            item.id to masks
         }
+        ensureRunning()
+        val byId = order.toMap()
+        return current?.let { byId[it.id] } to next?.let { byId[it.id] }
+    }
+
+    /**
+     * Pins only the transition windows for [out] and [inn] so Automix does not
+     * separate either full song.
+     */
+    @Synchronized
+    fun prepareTransition(
+        out: Item?,
+        outFromSec: Double,
+        outToSec: Double,
+        inn: Item?,
+        inFromSec: Double,
+        inToSec: Double,
+    ): Pair<TrackMasks?, TrackMasks?> {
+        val held = order.toMap()
+        val pairs = ArrayList<Pair<String, TrackMasks>>(2)
+        if (out != null) {
+            val masks = held[out.id] ?: TrackMasks { index -> window(out, index) }
+            masks.pinSpan(outFromSec, outToSec)
+            pairs += out.id to masks
+        }
+        if (inn != null && inn.id != out?.id) {
+            val masks = held[inn.id] ?: TrackMasks { index -> window(inn, index) }
+            masks.pinSpan(inFromSec, inToSec)
+            pairs += inn.id to masks
+        }
+        order = pairs
+        ensureRunning()
+        val byId = order.toMap()
+        return out?.let { byId[it.id] } to inn?.let { byId[it.id] }
+    }
+
+    /** Releases pinned transition windows, freeing the model when manual Karaoke is off. */
+    @Synchronized
+    fun releaseTransition(manualKaraokeOn: Boolean) {
+        order.forEach { it.second.clearPin() }
+        if (!manualKaraokeOn) stop()
+    }
+
+    private fun ensureRunning() {
         if (job?.isActive != true) job = scope.launch {
             while (isActive) {
                 val tracks = synchronized(this@KaraokeMasks) { order.map { it.second } }
@@ -67,8 +113,6 @@ class KaraokeMasks(context: Context) {
                 if (tracks.none { it.step() }) delay(IDLE_MS)
             }
         }
-        val byId = order.toMap()
-        return current?.let { byId[it.id] } to next?.let { byId[it.id] }
     }
 
     /** Karaoke is off: stop working and let every mask go, and the model with its memory. */
@@ -88,16 +132,25 @@ class KaraokeMasks(context: Context) {
         val start = index * TrackMasks.STEP_SECONDS
         if (item.durationSeconds > 0 && start >= item.durationSeconds) return Result.PastEnd
         val engine = KaraokeDevice.engine.value
-        if (engine == KaraokeDevice.Engine.Vocals) {
-            // Moved off the stems mid-song: their ~0.85 GB goes now, not at stop().
-            separator.close()
+        val pinned = synchronized(this) { order.firstOrNull { it.first == item.id }?.second?.isPinned == true }
+        val useVocalsOnly = engine == KaraokeDevice.Engine.Vocals || (
+            pinned &&
+                !AutomixModels.isReady(AutomixModels.STEMS) &&
+                AutomixModels.isReady(AutomixModels.VOCALS)
+            )
+        if (useVocalsOnly) {
+            if (engine == KaraokeDevice.Engine.Vocals) {
+                // Moved off the stems mid-song: their ~0.85 GB goes now, not at stop().
+                separator.close()
+            }
             if (!VocalSpectrogram.available) {
-                KaraokeDevice.markUnsupported()
+                if (engine == KaraokeDevice.Engine.Vocals) KaraokeDevice.markUnsupported()
                 return Result.Failed
             }
         }
-        val model = if (engine == KaraokeDevice.Engine.Stems) AutomixModels.STEMS else AutomixModels.VOCALS
+        val model = if (useVocalsOnly) AutomixModels.VOCALS else AutomixModels.STEMS
         if (!AutomixModels.isReady(model)) {
+            if (pinned) return Result.NotYet
             // Forced, so a recent failure doesn't hold it back.
             awaitingModel = true
             AutomixModels.downloadKaraoke()
@@ -122,7 +175,7 @@ class KaraokeMasks(context: Context) {
         val samples = minOf(left.size, StemSeparator.SEGMENT_SAMPLES)
         if (samples == 0) return if (index > 0) Result.PastEnd else Result.Failed
         val frames = (samples - 1) / StemSeparator.HOP + 1
-        if (engine == KaraokeDevice.Engine.Vocals) {
+        if (useVocalsOnly) {
             val mask = vocals.mask(left.copyOf(samples), right.copyOf(samples), TrackMasks.MODEL_RATE)
                 ?: return Result.Failed.also { Log.w(TAG, "No vocal mask for ${item.id} window $index") }
             return Result.Ready(TrackMasks.Window(realStart, vocalStems(mask, frames)))

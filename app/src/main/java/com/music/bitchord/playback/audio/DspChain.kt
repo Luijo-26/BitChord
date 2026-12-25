@@ -88,13 +88,14 @@ class DspChain(
         transition.process(block)
         // The equaliser leaves its overs in place for the stages after it to
         // see; the loudness stage's limiter is what catches whatever survives.
-        // Spatial width, transition filtering and echo can all push the mix
-        // past full scale; keep the end-of-chain limiter engaged for them too.
+        // Spatial width, transition filtering, echo and reverb can all push the
+        // mix past full scale; keep the end-of-chain limiter engaged for them too.
         loudness.holdLimiter = dspNeedsLimiter(
             equalizerShaping = equalizer.isShaping,
             spatialEnabled = spatial.enabled,
             transitionFiltering = transition.isFiltering,
             echoEngaged = transition.isEchoing,
+            reverbEngaged = transition.isReverbing,
         )
 
         loudness.process(block)
@@ -129,4 +130,5 @@ internal fun dspNeedsLimiter(
     spatialEnabled: Boolean,
     transitionFiltering: Boolean,
     echoEngaged: Boolean,
-): Boolean = equalizerShaping || spatialEnabled || transitionFiltering || echoEngaged
+    reverbEngaged: Boolean = false,
+): Boolean = equalizerShaping || spatialEnabled || transitionFiltering || echoEngaged || reverbEngaged

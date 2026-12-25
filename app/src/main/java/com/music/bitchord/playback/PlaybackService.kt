@@ -829,6 +829,7 @@ class PlaybackService : MediaLibraryService() {
     private val karaokeMasks by lazy { KaraokeMasks(this) }
     private var karaokeTrack: TrackMasks? = null
     private var karaokeSilentTicks = 0
+    private var automixStemsPrepared = false
     private var loudnessRetryJob: Job? = null
 
     /** The platform audio session currently advertised to system audio tools. */
@@ -860,6 +861,75 @@ class PlaybackService : MediaLibraryService() {
     private fun activeKaraoke(): KaraokeProcessor =
         if (activeFilter === transitionFilterA) karaokeA else karaokeB
 
+    private fun spareKaraoke(): KaraokeProcessor =
+        if (activeFilter === transitionFilterA) karaokeB else karaokeA
+
+    private fun unityStemLevels(): FloatArray =
+        FloatArray(com.music.bitchord.playback.karaoke.StemSeparator.STEMS) { 1f }
+
+    /**
+     * Returns `(fullStemsReady, vocalsStemReady)` for Automix crossover transitions.
+     * Always `(false, false)` while manual Karaoke owns the processors, Automix is off,
+     * or bit-perfect output is active.
+     */
+    private fun automixStemsSupported(): Pair<Boolean, Boolean> {
+        if (AppSettings.karaokeEnabled.value || !AppSettings.smartFadeEnabled.value || BitPerfectOutput.ready.value) {
+            return false to false
+        }
+        val engine = com.music.bitchord.playback.karaoke.KaraokeDevice.engine.value
+        val stemsReady = com.music.bitchord.playback.smart.AutomixModels.isReady(
+            com.music.bitchord.playback.smart.AutomixModels.STEMS,
+        )
+        val vocalsReady = com.music.bitchord.playback.smart.AutomixModels.isReady(
+            com.music.bitchord.playback.smart.AutomixModels.VOCALS,
+        )
+        return when {
+            engine == com.music.bitchord.playback.karaoke.KaraokeDevice.Engine.Stems && stemsReady -> true to true
+            (engine == com.music.bitchord.playback.karaoke.KaraokeDevice.Engine.Vocals ||
+                engine == com.music.bitchord.playback.karaoke.KaraokeDevice.Engine.Stems) && vocalsReady -> false to true
+            else -> false to false
+        }
+    }
+
+    private fun applyAutomixStems(
+        target: KaraokeProcessor,
+        drums: Float,
+        bass: Float,
+        other: Float,
+        vocals: Float,
+    ) {
+        if (AppSettings.karaokeEnabled.value) return
+        val fullStems =
+            com.music.bitchord.playback.karaoke.KaraokeDevice.engine.value ==
+                com.music.bitchord.playback.karaoke.KaraokeDevice.Engine.Stems &&
+                com.music.bitchord.playback.smart.AutomixModels.isReady(
+                    com.music.bitchord.playback.smart.AutomixModels.STEMS,
+                )
+        val d = if (fullStems) drums.coerceIn(0f, 1f) else 1f
+        val b = if (fullStems) bass.coerceIn(0f, 1f) else 1f
+        val o = if (fullStems) other.coerceIn(0f, 1f) else 1f
+        val v = vocals.coerceIn(0f, 1f)
+        val current = target.levels
+        val changed =
+            kotlin.math.abs(current[com.music.bitchord.playback.karaoke.StemSeparator.DRUMS] - d) > 1e-4f ||
+                kotlin.math.abs(current[com.music.bitchord.playback.karaoke.StemSeparator.BASS] - b) > 1e-4f ||
+                kotlin.math.abs(current[com.music.bitchord.playback.karaoke.StemSeparator.OTHER] - o) > 1e-4f ||
+                kotlin.math.abs(current[com.music.bitchord.playback.karaoke.StemSeparator.VOCALS] - v) > 1e-4f
+        if (!changed) return
+        target.levels = FloatArray(com.music.bitchord.playback.karaoke.StemSeparator.STEMS) { 1f }.also {
+            it[com.music.bitchord.playback.karaoke.StemSeparator.DRUMS] = d
+            it[com.music.bitchord.playback.karaoke.StemSeparator.BASS] = b
+            it[com.music.bitchord.playback.karaoke.StemSeparator.OTHER] = o
+            it[com.music.bitchord.playback.karaoke.StemSeparator.VOCALS] = v
+        }
+    }
+
+    private fun resetAutomixStemLevels() {
+        if (AppSettings.karaokeEnabled.value) return
+        if (karaokeA.levels.any { kotlin.math.abs(it - 1f) > 1e-4f }) karaokeA.levels = unityStemLevels()
+        if (karaokeB.levels.any { kotlin.math.abs(it - 1f) > 1e-4f }) karaokeB.levels = unityStemLevels()
+    }
+
     /**
      * Points Karaoke at the session player's track. Only the session player's deck cuts:
      * under Karaoke nothing is mixed, so the spare never plays.
@@ -873,17 +943,40 @@ class PlaybackService : MediaLibraryService() {
         val exoPlayer = player ?: return
         val on = AppSettings.karaokeEnabled.value
         val active = activeKaraoke()
-        val spare = if (active === karaokeA) karaokeB else karaokeA
-        spare.enabled = false
-        spare.setSources(null, null)
-        active.enabled = on
+        val spare = spareKaraoke()
         if (!on) {
-            active.setSources(null, null)
-            karaokeTrack = null
-            karaokeSongId = null
-            karaokeMasks.stop()
+            val (stemsOk, vocalsOk) = automixStemsSupported()
+            if (stemsOk || vocalsOk) {
+                // Keep both stages enabled at unity passthrough so Automix never
+                // toggles StemCut mid-song and shifts playback by its 70 ms latency.
+                karaokeA.enabled = true
+                karaokeB.enabled = true
+                if (!automixStemsPrepared) {
+                    resetAutomixStemLevels()
+                    karaokeA.setSources(null, null)
+                    karaokeB.setSources(null, null)
+                    karaokeTrack = null
+                    karaokeSongId = null
+                    karaokeMasks.stop()
+                }
+            } else {
+                automixStemsPrepared = false
+                karaokeA.enabled = false
+                karaokeB.enabled = false
+                karaokeA.levels = unityStemLevels()
+                karaokeB.levels = unityStemLevels()
+                karaokeA.setSources(null, null)
+                karaokeB.setSources(null, null)
+                karaokeTrack = null
+                karaokeSongId = null
+                karaokeMasks.stop()
+            }
             return
         }
+        automixStemsPrepared = false
+        spare.enabled = false
+        spare.setSources(null, null)
+        active.enabled = true
         val item = exoPlayer.currentMediaItem
         if (karaokeSongId == null) karaokeSongId = item?.mediaId
         active.levels = AppSettings.karaokeMix.value.stemLevels()
@@ -1827,6 +1920,17 @@ class PlaybackService : MediaLibraryService() {
                 if (unsupported) AppSettings.karaokeEnabled.value = false
             }
         }
+        // Keep Automix stem processors in unity passthrough (or off) as Automix,
+        // model availability, or bit-perfect output changes while manual Karaoke is off.
+        scope.launch {
+            combine(
+                AppSettings.smartFadeEnabled,
+                com.music.bitchord.playback.smart.AutomixModels.state,
+                BitPerfectOutput.ready,
+            ) { _, _, _ -> }.collect {
+                if (!AppSettings.karaokeEnabled.value) syncKaraoke()
+            }
+        }
         // Signing in or out adds or removes Like everywhere at once.
         scope.launch {
             SignedIn.state(this@PlaybackService)
@@ -2674,6 +2778,25 @@ class PlaybackService : MediaLibraryService() {
                     transitionFilterA.parkEcho()
                     transitionFilterB.parkEcho()
                 }
+
+                override fun incomingReverb(send: Float, dry: Float) =
+                    activeFilter.setReverb(send, dry)
+
+                override fun outgoingReverb(send: Float, dry: Float) =
+                    spareFilter.setReverb(send, dry)
+
+                override fun parkReverbs() {
+                    transitionFilterA.parkReverb()
+                    transitionFilterB.parkReverb()
+                }
+
+                override fun incomingStems(drums: Float, bass: Float, other: Float, vocals: Float) =
+                    applyAutomixStems(activeKaraoke(), drums, bass, other, vocals)
+
+                override fun outgoingStems(drums: Float, bass: Float, other: Float, vocals: Float) =
+                    applyAutomixStems(spareKaraoke(), drums, bass, other, vocals)
+
+                override fun resetStems() = resetAutomixStemLevels()
             },
             analysisRunningFor = { item -> trackAnalyzer.isAnalysing(item.mediaId) },
             // The standby is still the spare when this runs — it only becomes
@@ -2707,6 +2830,36 @@ class PlaybackService : MediaLibraryService() {
             mixWaveform = { item, durationMs, from, to, bins ->
                 item.localConfiguration?.uri?.let { uri ->
                     trackAnalyzer.mixWaveform(item.mediaId, uri, durationMs / 1000.0, from, to, bins)
+                }
+            },
+            stemsCapability = ::automixStemsSupported,
+            onPrepareTransitionStems = { outItem, outDurationMs, outFromSec, outToSec, inItem, inDurationMs, inFromSec, inToSec ->
+                if (!AppSettings.karaokeEnabled.value) {
+                    val (stemsOk, vocalsOk) = automixStemsSupported()
+                    if (stemsOk || vocalsOk) {
+                        automixStemsPrepared = true
+                        karaokeA.enabled = true
+                        karaokeB.enabled = true
+                        val (outMask, inMask) = karaokeMasks.prepareTransition(
+                            outItem.karaokeItem(outDurationMs),
+                            outFromSec,
+                            outToSec,
+                            inItem.karaokeItem(inDurationMs),
+                            inFromSec,
+                            inToSec,
+                        )
+                        activeKaraoke().setSources(outMask, null)
+                        spareKaraoke().setSources(inMask, null)
+                    }
+                }
+            },
+            onReleaseTransitionStems = {
+                if (!AppSettings.karaokeEnabled.value) {
+                    automixStemsPrepared = false
+                    resetAutomixStemLevels()
+                    karaokeA.setSources(null, null)
+                    karaokeB.setSources(null, null)
+                    karaokeMasks.releaseTransition(manualKaraokeOn = false)
                 }
             },
         )

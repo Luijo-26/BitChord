@@ -35,6 +35,10 @@ enum class MixStyleId(val id: String) {
     EARLY_HANDOVER("early-handover"),
     QUICK_SWAP("quick-swap"),
     BEAT_ECHO_OUT("beat-echo-out"),
+    MELODIC_BRIDGE("melodic-bridge"),
+    BREAKDOWN_HANDOFF("breakdown-handoff"),
+    VOCAL_BRIDGE("vocal-bridge"),
+    TENSION_CUT("tension-cut"),
     ;
 
     companion object {
@@ -44,9 +48,30 @@ enum class MixStyleId(val id: String) {
 
 /**
  * What a lane drives: the fader (0..1), the EQ bands (dB), the high-pass and
- * low-pass cutoffs (Hz), the echo send (0..1).
+ * low-pass cutoffs (Hz), the echo and reverb sends (0..1), and the four stem
+ * levels (0..1).
  */
-enum class MixLane { GAIN, LOW, MID, HIGH, HP, LP, ECHO }
+enum class MixLane {
+    GAIN,
+    LOW,
+    MID,
+    HIGH,
+    HP,
+    LP,
+    ECHO,
+    REVERB,
+    STEM_DRUMS,
+    STEM_BASS,
+    STEM_OTHER,
+    STEM_VOCALS,
+}
+
+private val STEM_LANES = setOf(
+    MixLane.STEM_DRUMS,
+    MixLane.STEM_BASS,
+    MixLane.STEM_OTHER,
+    MixLane.STEM_VOCALS,
+)
 
 /** How a lane travels from the previous key to this one. */
 enum class MixEase { LINEAR, IN, OUT, COS, SIN }
@@ -74,6 +99,14 @@ data class MixStyle(
     val bassSwapAt: Double?,
     val out: Map<MixLane, List<MixKey>>,
     val into: Map<MixLane, List<MixKey>>,
+    /** Delay time as a fraction of one outgoing beat (0.75 = dotted eighth). */
+    val echoDivision: Double = 1.0,
+    /** Aligns the incoming song's detected drop with [bassSwapAt] when possible. */
+    val alignIncomingDrop: Boolean = false,
+    /** Requires full 4-stem separation to be selected automatically. */
+    val requiresStems: Boolean = false,
+    /** Requires at least vocals-stem separation to be selected automatically. */
+    val requiresVocalsStem: Boolean = false,
 ) {
     /** True when the style moves a filter. */
     val usesFilters: Boolean
@@ -81,6 +114,12 @@ data class MixStyle(
 
     /** True when the outgoing side goes out through the echo. */
     val echoes: Boolean get() = MixLane.ECHO in out
+
+    /** True when either side sends into the wash-out reverb. */
+    val usesReverb: Boolean get() = MixLane.REVERB in out || MixLane.REVERB in into
+
+    /** True when either side modulates stem levels. */
+    val usesStems: Boolean get() = STEM_LANES.any { it in out || it in into }
 
     /** Where the outgoing echo send closes again, after which only its repeats ring; null without an echo. */
     val echoEndsAt: Double? get() = out[MixLane.ECHO]?.lastOrNull()?.at
@@ -240,6 +279,88 @@ object MixStyles {
                 MixLane.LOW to listOf(k(0.0, KILL), k(0.45, KILL), k(0.55, 0.0)),
             ),
         ),
+        // Crossover: keeps the outgoing groove while an incoming melodic intro
+        // plays cleanly over it, cutting out on a 3/4-beat echo + reverb tail
+        // exactly as the incoming drums and bass drop in.
+        MixStyle(
+            id = MixStyleId.MELODIC_BRIDGE, name = "melodic bridge", beatMatched = false, onGrid = true,
+            bars = 4, minBars = 2, seconds = null, inStartsAt = 0.1, bassSwapAt = 0.75,
+            echoDivision = 0.75, alignIncomingDrop = true,
+            out = mapOf(
+                MixLane.GAIN to listOf(k(0.0, 1.0), k(0.6, 0.85), k(0.82, 0.0, MixEase.COS)),
+                MixLane.STEM_VOCALS to listOf(k(0.0, 1.0), k(0.15, 0.0, MixEase.OUT)),
+                MixLane.STEM_OTHER to listOf(k(0.0, 1.0), k(0.25, 0.55), k(0.75, 0.2)),
+                MixLane.HP to listOf(k(0.0, OPEN_LOW), k(0.55, OPEN_LOW), k(0.82, 750.0, MixEase.IN)),
+                MixLane.ECHO to listOf(k(0.0, 0.0), k(0.55, 0.0), k(0.75, 0.75), k(0.85, 0.0)),
+                MixLane.REVERB to listOf(k(0.0, 0.0), k(0.5, 0.0), k(0.75, 0.55), k(0.95, 0.0)),
+            ),
+            into = mapOf(
+                MixLane.GAIN to listOf(k(0.0, 0.0), k(0.1, 0.0), k(0.35, 0.8, MixEase.SIN), k(0.75, 1.0)),
+                MixLane.STEM_DRUMS to listOf(k(0.0, 0.0), k(0.7, 0.0), k(0.78, 1.0)),
+                MixLane.STEM_BASS to listOf(k(0.0, 0.0), k(0.7, 0.0), k(0.78, 1.0)),
+                MixLane.LOW to listOf(k(0.0, KILL), k(0.7, KILL), k(0.8, 0.0)),
+            ),
+        ),
+        // Crossover: different tempi in compatible keys. Strips the outgoing
+        // drums and bass into a reverb-washed harmonic breakdown so the next
+        // song's beat drops cleanly out of the shared chord bed.
+        MixStyle(
+            id = MixStyleId.BREAKDOWN_HANDOFF, name = "breakdown handoff", beatMatched = false, onGrid = true,
+            bars = 4, minBars = 2, seconds = null, inStartsAt = 0.2, bassSwapAt = 0.72,
+            echoDivision = 0.75, requiresStems = true,
+            out = mapOf(
+                MixLane.GAIN to listOf(k(0.0, 1.0), k(0.65, 0.75), k(0.95, 0.0, MixEase.COS)),
+                MixLane.STEM_DRUMS to listOf(k(0.0, 1.0), k(0.2, 1.0), k(0.4, 0.0, MixEase.OUT)),
+                MixLane.STEM_BASS to listOf(k(0.0, 1.0), k(0.2, 1.0), k(0.4, 0.0, MixEase.OUT)),
+                MixLane.LOW to listOf(k(0.0, 0.0), k(0.2, 0.0), k(0.45, KILL)),
+                MixLane.HP to listOf(k(0.0, OPEN_LOW), k(0.4, 220.0), k(0.9, 900.0, MixEase.IN)),
+                MixLane.REVERB to listOf(k(0.0, 0.0), k(0.25, 0.0), k(0.65, 0.65), k(0.95, 0.0)),
+            ),
+            into = mapOf(
+                MixLane.GAIN to listOf(k(0.0, 0.0), k(0.2, 0.0), k(0.72, 1.0, MixEase.SIN)),
+                MixLane.STEM_DRUMS to listOf(k(0.0, 0.0), k(0.68, 0.0), k(0.76, 1.0)),
+                MixLane.STEM_BASS to listOf(k(0.0, 0.0), k(0.68, 0.0), k(0.76, 1.0)),
+                MixLane.LOW to listOf(k(0.0, KILL), k(0.68, KILL), k(0.78, 0.0)),
+            ),
+        ),
+        // Crossover: clears the outgoing vocal and mids so the incoming vocal
+        // intro rides the groove before the new drums and bass take over.
+        MixStyle(
+            id = MixStyleId.VOCAL_BRIDGE, name = "vocal bridge", beatMatched = false, onGrid = true,
+            bars = 4, minBars = 2, seconds = null, inStartsAt = 0.15, bassSwapAt = 0.7,
+            echoDivision = 0.75, requiresVocalsStem = true,
+            out = mapOf(
+                MixLane.GAIN to listOf(k(0.0, 1.0), k(0.6, 0.8), k(0.85, 0.0, MixEase.COS)),
+                MixLane.STEM_VOCALS to listOf(k(0.0, 1.0), k(0.15, 0.0, MixEase.OUT)),
+                MixLane.MID to listOf(k(0.0, 0.0), k(0.2, -6.0), k(0.8, -9.0)),
+                MixLane.HP to listOf(k(0.0, OPEN_LOW), k(0.55, OPEN_LOW), k(0.85, 800.0, MixEase.IN)),
+                MixLane.ECHO to listOf(k(0.0, 0.0), k(0.55, 0.0), k(0.7, 0.7), k(0.8, 0.0)),
+                MixLane.REVERB to listOf(k(0.0, 0.0), k(0.5, 0.0), k(0.75, 0.45), k(0.95, 0.0)),
+            ),
+            into = mapOf(
+                MixLane.GAIN to listOf(k(0.0, 0.0), k(0.15, 0.0), k(0.4, 0.85, MixEase.SIN), k(0.75, 1.0)),
+                MixLane.STEM_DRUMS to listOf(k(0.0, 0.0), k(0.65, 0.0), k(0.75, 1.0)),
+                MixLane.STEM_BASS to listOf(k(0.0, 0.0), k(0.65, 0.0), k(0.75, 1.0)),
+                MixLane.LOW to listOf(k(0.0, KILL), k(0.65, KILL), k(0.75, 0.0)),
+            ),
+        ),
+        // Crossover: clashing tempi and keys with a strong entry. Quick HPF
+        // rise + dotted-eighth echo and short reverb wash, then a clean drop.
+        MixStyle(
+            id = MixStyleId.TENSION_CUT, name = "tension cut", beatMatched = false, onGrid = true,
+            bars = 2, minBars = 1, seconds = null, inStartsAt = 0.5, bassSwapAt = 0.5,
+            echoDivision = 0.75,
+            out = mapOf(
+                MixLane.GAIN to listOf(k(0.0, 1.0), k(0.45, 0.9), k(0.6, 0.0, MixEase.IN)),
+                MixLane.HP to listOf(k(0.0, OPEN_LOW), k(0.15, 250.0), k(0.6, 1400.0, MixEase.IN)),
+                MixLane.ECHO to listOf(k(0.0, 0.0), k(0.25, 0.0), k(0.5, 0.85), k(0.6, 0.0)),
+                MixLane.REVERB to listOf(k(0.0, 0.0), k(0.2, 0.0), k(0.55, 0.6), k(0.85, 0.0)),
+            ),
+            into = mapOf(
+                MixLane.GAIN to listOf(k(0.0, 0.0), k(0.5, 0.0), k(0.58, 1.0, MixEase.SIN)),
+                MixLane.LOW to listOf(k(0.0, SOFT_KILL), k(0.5, SOFT_KILL), k(0.6, 0.0)),
+            ),
+        ),
     ).associateBy { it.id }
 
     operator fun get(id: MixStyleId): MixStyle = ALL.getValue(id)
@@ -251,6 +372,8 @@ object MixStyles {
         MixLane.HP -> OPEN_LOW
         MixLane.LP -> OPEN_HIGH
         MixLane.ECHO -> 0.0
+        MixLane.REVERB -> 0.0
+        MixLane.STEM_DRUMS, MixLane.STEM_BASS, MixLane.STEM_OTHER, MixLane.STEM_VOCALS -> 1.0
     }
 
     private fun shape(ease: MixEase, u: Double): Double = when (ease) {

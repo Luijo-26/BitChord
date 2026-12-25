@@ -168,6 +168,8 @@ import com.music.bitchord.playback.AudioOutputStatus
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput
 import com.music.bitchord.data.settings.AutomixPerformanceMode
 import com.music.bitchord.playback.smart.AutomixModels
+import com.music.bitchord.playback.smart.MixStyleId
+import com.music.bitchord.playback.smart.MixStyles
 import com.music.bitchord.R
 import com.music.bitchord.data.sources.DeviceCodecs
 import com.music.bitchord.data.settings.AudioQuality
@@ -248,6 +250,7 @@ fun SettingsScreen(
     val automixModels by AutomixModels.state.collectAsStateWithLifecycle()
     val automixPerformance by AppSettings.automixPerformanceMode.collectAsStateWithLifecycle()
     val automixSameAlbum by AppSettings.automixSameAlbum.collectAsStateWithLifecycle()
+    val automixForcedStyle by AppSettings.automixForcedStyle.collectAsStateWithLifecycle()
     val skipSilence by AppSettings.skipSilence.collectAsStateWithLifecycle()
     val smartTrackBuffering by AppSettings.smartTrackBuffering.collectAsStateWithLifecycle()
     val sleepTimerFadeOut by AppSettings.sleepTimerFadeOut.collectAsStateWithLifecycle()
@@ -906,6 +909,22 @@ fun SettingsScreen(
                             enabled = !bitPerfectReady,
                             titleMaxLines = 2,
                             subtitleEndPadding = 12.dp,
+                        )
+                    }
+                }
+            }
+            if (smartFade) {
+                val automixStyleTitle = stringResource(R.string.automix_style)
+                row(automixStyleTitle, "automix", "mix style", "crossover", "transition", "reverb") {
+                    BypassedByBitPerfect(bitPerfectReady) {
+                        SettingsRow(
+                            icon = SfIcons.Tune,
+                            title = automixStyleTitle,
+                            subtitle = stringResource(R.string.automix_style_subtitle),
+                            value = automixForcedStyle?.let {
+                                MixStyles[it].name.replaceFirstChar { c -> c.titlecase(Locale.getDefault()) }
+                            } ?: stringResource(R.string.automix_style_auto),
+                            onClick = { onOpenChoice(SettingsChoiceKind.AUTOMIX_STYLE) },
                         )
                     }
                 }
@@ -3448,6 +3467,7 @@ enum class SettingsChoiceKind(@param:StringRes val title: Int) {
     AUDIO_QUALITY_CELLULAR(R.string.on_mobile_data),
     DOWNLOAD_QUALITY(R.string.download_quality),
     AUTOMIX_PERFORMANCE(R.string.automix_performance),
+    AUTOMIX_STYLE(R.string.automix_style),
     BIT_PERFECT(R.string.bit_perfect_output),
     FONT(R.string.font),
 }
@@ -3548,6 +3568,49 @@ fun SettingsChoicePage(
                     footer = stringResource(R.string.automix_performance_warning),
                 ) { mode ->
                     AppSettings.setAutomixPerformanceMode(mode)
+                    onChosen()
+                }
+            }
+
+            SettingsChoiceKind.AUTOMIX_STYLE -> {
+                val selected by AppSettings.automixForcedStyle.collectAsStateWithLifecycle()
+                ChoiceGroup(
+                    options = listOf<MixStyleId?>(null) + MixStyleId.entries,
+                    selected = selected,
+                    label = { id ->
+                        id?.let { MixStyles[it].name.replaceFirstChar { c -> c.titlecase(Locale.getDefault()) } }
+                            ?: stringResource(R.string.automix_style_auto)
+                    },
+                    detail = { id ->
+                        if (id == null) {
+                            stringResource(R.string.automix_style_auto_subtitle)
+                        } else {
+                            when (id) {
+                                MixStyleId.MELODIC_BRIDGE -> "Crossover · melodic intro + drop alignment + reverb"
+                                MixStyleId.BREAKDOWN_HANDOFF -> "Crossover · stems breakdown + reverb wash"
+                                MixStyleId.VOCAL_BRIDGE -> "Crossover · vocal swap + reverb/echo"
+                                MixStyleId.TENSION_CUT -> "Crossover · quick HPF tension cut + echo/reverb"
+                                else -> {
+                                    val style = MixStyles[id]
+                                    val mode = when {
+                                        style.beatMatched -> "Beat-matched"
+                                        style.onGrid -> "On-grid"
+                                        else -> "Off-grid"
+                                    }
+                                    val span = style.bars?.let { "$it bars" }
+                                        ?: style.seconds?.let { "${it.toInt()} s" }
+                                    val extras = buildList {
+                                        if (style.echoes) add("echo")
+                                        if (style.usesFilters) add("filter/EQ")
+                                    }
+                                    (listOfNotNull(mode, span) + extras).joinToString(" · ")
+                                }
+                            }
+                        }
+                    },
+                    footer = stringResource(R.string.automix_style_footer),
+                ) { style ->
+                    AppSettings.setAutomixForcedStyle(style)
                     onChosen()
                 }
             }

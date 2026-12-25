@@ -276,4 +276,149 @@ class MixPlannerTest {
             }
         }
     }
+
+    // ---- crossover & manual style selection --------------------------------------------------
+
+    @Test
+    fun routesNonBeatLockedPairsToCrossoverStrategies() {
+        val melodic = MixStrategy.select(facts(beatLocked = false, hasMelodicIntro = true))
+        assertEquals("crossover", melodic.strategy)
+        assertEquals(MixStyleId.MELODIC_BRIDGE, melodic.selected)
+
+        val breakdown = MixStrategy.select(facts(beatLocked = false, keysClash = false, stemsReady = true))
+        assertEquals("crossover", breakdown.strategy)
+        assertEquals(MixStyleId.BREAKDOWN_HANDOFF, breakdown.selected)
+
+        val vocal = MixStrategy.select(
+            facts(beatLocked = false, keysClash = true, vocalIntro = true, vocalsStemReady = true),
+        )
+        assertEquals("crossover", vocal.strategy)
+        assertEquals(MixStyleId.VOCAL_BRIDGE, vocal.selected)
+
+        val tension = MixStrategy.select(facts(beatLocked = false, keysClash = true, strongEntry = true))
+        assertEquals("crossover", tension.strategy)
+        assertEquals(MixStyleId.TENSION_CUT, tension.selected)
+    }
+
+    @Test
+    fun detectsLowEndIntroDropAndAlignsOntoBassSwap() {
+        val reggaeton = analysis(bpm = 95.0)
+        val lowCurve = List(60) { i ->
+            val t = i * 0.5
+            EnergySample(t, if (t < 6.0) 0.1 else 0.9)
+        }
+        val bachata = analysis(bpm = 130.0).copy(
+            downbeats = listOf(0.5, 2.35, 4.19, 6.04),
+            lowEnergyCurve = lowCurve,
+            energyCurve = List(240) { i ->
+                val t = i.toDouble()
+                EnergySample(t, if (t < 6.0) 0.35 else 0.9)
+            },
+        )
+        val p = plan(reggaeton, bachata)
+        assertEquals("crossover", p.decision.strategy)
+        assertEquals(MixStyleId.MELODIC_BRIDGE, p.style.id)
+        assertTrue(p.facts.hasMelodicIntro)
+        assertEquals(1.0, p.rate)
+
+        val detectedDrop = MixPlanner.introDropSec(bachata, 0.0, MixPlanner.gridFor(bachata, outgoing = false), bachata.duration)
+        assertTrue(detectedDrop != null, "expected intro drop to be detected")
+        close(6.04, detectedDrop!!, tolerance = 0.05)
+
+        val dropInMix = p.mixInSec + ((p.bassSwapAt ?: 0.75) * p.durationSec - p.inStartDelaySec)
+        close(detectedDrop, dropInMix, tolerance = 0.15)
+        val t = MixPlanner.toTransitionPlan(p)
+        close(p.inStartDelaySec / p.durationSec, t.inStartFraction, tolerance = 1e-6)
+    }
+
+    @Test
+    fun scalesEchoDelayByEchoDivisionAndFlagsUsesStems() {
+        fun forced(id: MixStyleId) = MixPlanner.toTransitionPlan(
+            MixPlanner.plan(
+                MixPlanInput(
+                    out = analysis(bpm = 120.0),
+                    into = analysis(bpm = 120.0),
+                    outId = "a",
+                    inId = "b",
+                    outDurationSec = 240.0,
+                    inDurationSec = 240.0,
+                    earliestOutSec = 0.0,
+                    forcedStyle = id,
+                ),
+            ),
+        )
+        close(0.375, forced(MixStyleId.MELODIC_BRIDGE).echoSeconds, tolerance = 1e-6)
+        close(0.375, forced(MixStyleId.TENSION_CUT).echoSeconds, tolerance = 1e-6)
+        close(0.5, forced(MixStyleId.ECHO_OUT).echoSeconds, tolerance = 1e-6)
+        close(0.5, forced(MixStyleId.BEAT_ECHO_OUT).echoSeconds, tolerance = 1e-6)
+
+        assertTrue(forced(MixStyleId.MELODIC_BRIDGE).usesStems)
+        assertTrue(forced(MixStyleId.BREAKDOWN_HANDOFF).usesStems)
+        assertTrue(forced(MixStyleId.VOCAL_BRIDGE).usesStems)
+        assertEquals(false, forced(MixStyleId.TENSION_CUT).usesStems)
+        assertEquals(false, forced(MixStyleId.CROSSFADE).usesStems)
+        assertEquals(false, forced(MixStyleId.ECHO_OUT).usesStems)
+    }
+
+    @Test
+    fun forcedStyleOverridesStrategyForAllStylesWithUnreachableTempiOrMissingGrids() {
+        for (id in MixStyleId.entries) {
+            val unreachable = MixPlanner.plan(
+                MixPlanInput(
+                    out = analysis(bpm = 95.0),
+                    into = analysis(bpm = 130.0),
+                    outId = "a",
+                    inId = "b",
+                    outDurationSec = 240.0,
+                    inDurationSec = 240.0,
+                    earliestOutSec = 0.0,
+                    forcedStyle = id,
+                ),
+            )
+            assertEquals(id, unreachable.style.id)
+            assertEquals("manual", unreachable.decision.strategy)
+            assertEquals(1.0, unreachable.rate)
+
+            val noGrid = MixPlanner.plan(
+                MixPlanInput(
+                    out = TrackAnalysis(),
+                    into = TrackAnalysis(),
+                    outId = "a",
+                    inId = "b",
+                    outDurationSec = 240.0,
+                    inDurationSec = 240.0,
+                    earliestOutSec = 0.0,
+                    forcedStyle = id,
+                ),
+            )
+            assertEquals(id, noGrid.style.id)
+            assertEquals("manual", noGrid.decision.strategy)
+            assertEquals(1.0, noGrid.rate)
+            assertTrue(noGrid.durationSec >= 0.0)
+        }
+    }
+
+    @Test
+    fun allMixStylesEvaluateFiniteBoundedValues() {
+        for (id in MixStyleId.entries) {
+            val style = MixStyles[id]
+            for (outgoing in listOf(true, false)) {
+                for (lane in MixLane.entries) {
+                    for (x in listOf(0.0, 0.25, 0.5, 0.75, 1.0)) {
+                        val v = MixStyles.value(style, outgoing, lane, x)
+                        assertTrue(v.isFinite(), "$id outgoing=$outgoing $lane@$x was $v")
+                        when (lane) {
+                            MixLane.GAIN, MixLane.ECHO, MixLane.REVERB,
+                            MixLane.STEM_DRUMS, MixLane.STEM_BASS, MixLane.STEM_OTHER, MixLane.STEM_VOCALS,
+                            -> assertTrue(v in 0.0..1.0, "$id outgoing=$outgoing $lane@$x out of 0..1: $v")
+                            MixLane.LOW, MixLane.MID, MixLane.HIGH ->
+                                assertTrue(v in -36.0..12.0, "$id outgoing=$outgoing $lane@$x out of dB range: $v")
+                            MixLane.HP, MixLane.LP ->
+                                assertTrue(v in 20.0..20000.0, "$id outgoing=$outgoing $lane@$x out of Hz range: $v")
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

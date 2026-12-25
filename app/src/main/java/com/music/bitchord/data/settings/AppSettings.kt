@@ -24,6 +24,7 @@ import com.music.bitchord.data.sources.SourceKind
 import com.music.bitchord.playback.AutoMixVisualFeed
 import com.music.bitchord.playback.EqLayout
 import com.music.bitchord.playback.EqualizerPreset
+import com.music.bitchord.playback.smart.MixStyleId
 import com.music.bitchord.ui.player.AutoMixArtworkPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -344,6 +345,12 @@ object AppSettings {
      * default: an album runs gapless, the way it was mastered.
      */
     val automixSameAlbum = MutableStateFlow(false)
+
+    /**
+     * Optional forced Automix style for testing individual transitions. Null
+     * keeps automatic strategy selection enabled.
+     */
+    val automixForcedStyle = MutableStateFlow<MixStyleId?>(null)
     val skipSilence = MutableStateFlow(false)
 
     /**
@@ -1263,6 +1270,9 @@ object AppSettings {
         )
         sleepTimerFadeOut.value = prefs.getBoolean(KEY_SLEEP_TIMER_FADE_OUT, true)
         automixSameAlbum.value = prefs.getBoolean(KEY_AUTOMIX_SAME_ALBUM, false)
+        automixForcedStyle.value = prefs.getString(KEY_AUTOMIX_FORCED_STYLE, null)
+            ?.takeIf { it.isNotBlank() }
+            ?.let(MixStyleId::of)
         automixPerformanceMode.value = runCatching {
             AutomixPerformanceMode.valueOf(
                 prefs.getString(KEY_AUTOMIX_PERFORMANCE_MODE, null) ?: AutomixPerformanceMode.BALANCED.name,
@@ -1677,6 +1687,13 @@ object AppSettings {
     fun setAutomixSameAlbum(value: Boolean) {
         automixSameAlbum.value = value
         prefs.edit().putBoolean(KEY_AUTOMIX_SAME_ALBUM, value).apply()
+    }
+
+    fun setAutomixForcedStyle(value: MixStyleId?) {
+        automixForcedStyle.value = value
+        prefs.edit().apply {
+            if (value == null) remove(KEY_AUTOMIX_FORCED_STYLE) else putString(KEY_AUTOMIX_FORCED_STYLE, value.id)
+        }.apply()
     }
 
     fun setAutomixPerformanceMode(value: AutomixPerformanceMode) {
@@ -2853,6 +2870,7 @@ object AppSettings {
     private const val KEY_AUTOMIX_MINI_ART_TRANSITION = "automix_mini_art_transition"
     private const val KEY_SLEEP_TIMER_FADE_OUT = "sleep_timer_fade_out"
     private const val KEY_AUTOMIX_SAME_ALBUM = "automix_same_album"
+    private const val KEY_AUTOMIX_FORCED_STYLE = "automix_forced_style"
     private const val KEY_AUTOMIX_PERFORMANCE_MODE = "automix_performance_mode"
     private const val KEY_SKIP_SILENCE = "skip_silence"
     private const val KEY_OUTPUT_PCM_MODE = "output_pcm_mode"

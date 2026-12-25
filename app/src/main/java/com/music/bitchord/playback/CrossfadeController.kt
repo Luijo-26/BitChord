@@ -218,6 +218,21 @@ class CrossfadeController(
      * when its audio cannot be read. Blocking; called off the main thread.
      */
     private val mixWaveform: (MediaItem, Long, Double, Double, Int) -> MixWaveform.Bands? = { _, _, _, _, _ -> null },
+    /** Returns (fullStemsReady, vocalsStemReady) for Automix crossover transitions. */
+    private val stemsCapability: () -> Pair<Boolean, Boolean> = { false to false },
+    /** Requests targeted stem separation over only the upcoming transition window. */
+    private val onPrepareTransitionStems: (
+        outItem: MediaItem,
+        outDurationMs: Long,
+        outFromSec: Double,
+        outToSec: Double,
+        inItem: MediaItem,
+        inDurationMs: Long,
+        inFromSec: Double,
+        inToSec: Double,
+    ) -> Unit = { _, _, _, _, _, _, _, _ -> },
+    /** Releases Automix transition stem state once a transition ends or bails. */
+    private val onReleaseTransitionStems: () -> Unit = {},
 ) {
 
     private enum class Phase {
@@ -382,6 +397,16 @@ class CrossfadeController(
     /** Decoding the mix popup's waveforms for the blend in flight. */
     private var mixViewJob: Job? = null
 
+    /** Key of the transition window whose stem masks were already requested. */
+    private var preparedStemsKey: String? = null
+
+    private fun releasePreparedStemsIfNeeded() {
+        if (preparedStemsKey != null) {
+            preparedStemsKey = null
+            onReleaseTransitionStems()
+        }
+    }
+
     /**
      * One [MixStyle] as the blend plays it: every lane read straight off the
      * style, so the phone mixes a pair exactly as the desktop player does.
@@ -393,6 +418,8 @@ class CrossfadeController(
         val advanced: Boolean = false,
         /** The echo's delay; 0 for no echo. */
         echoSeconds: Double = 0.0,
+        /** Dynamic incoming start fraction (0..1), allowing drop alignment. */
+        inStartFraction: Double = style.inStartsAt,
     ) {
         val echo = style.echoes && echoSeconds > 0.0
         val echoSecondsF = echoSeconds.toFloat()
@@ -412,11 +439,21 @@ class CrossfadeController(
             if (rise > 0) keys[rise - 1].at else keys.firstOrNull()?.at ?: 0.0
         }?.toFloat() ?: 1f
 
+        val outReverb = MixLane.REVERB in style.out
+        val inReverb = MixLane.REVERB in style.into
+        val reverbEndsAt = style.out[MixLane.REVERB]?.lastOrNull()?.at?.toFloat() ?: 1f
+        val reverbFrom = style.out[MixLane.REVERB]?.let { keys ->
+            val rise = keys.indexOfFirst { it.value > 0.0 }
+            if (rise > 0) keys[rise - 1].at else keys.firstOrNull()?.at ?: 0.0
+        }?.toFloat() ?: 1f
+
+        val stems = style.usesStems
+
         /** Hold the two beats in phase by nudging the incoming track's speed. */
         val phaseLock = advanced && style.beatMatched
 
         /** Where in the blend the incoming player starts. */
-        val inStartAt = style.inStartsAt.toFloat().coerceIn(0f, 0.9f)
+        val inStartAt = inStartFraction.toFloat().coerceIn(0f, 0.85f)
 
         /** Where the bass changes hands, for the mix view; -1 when it doesn't. */
         val bassSwapAt = style.bassSwapAt?.toFloat() ?: -1f
@@ -430,13 +467,23 @@ class CrossfadeController(
         fun value(outgoing: Boolean, lane: MixLane, x: Float): Float =
             MixStyles.value(style, outgoing, lane, x.toDouble()).toFloat()
 
-        fun gain(outgoing: Boolean, x: Float): Float = value(outgoing, MixLane.GAIN, x.coerceIn(0f, 1f)).coerceIn(0f, 1f)
+        fun gain(outgoing: Boolean, x: Float): Float {
+            val clamped = x.coerceIn(0f, 1f)
+            val base = value(outgoing, MixLane.GAIN, clamped).coerceIn(0f, 1f)
+            if (outgoing || inStartAt <= style.inStartsAt.toFloat() + 1e-4f) return base
+            if (clamped <= inStartAt) return 0f
+            val rampEnd = if (bassSwapAt > inStartAt) bassSwapAt else 1f
+            val rampWidth = minOf(0.15f, (rampEnd - inStartAt).coerceAtLeast(0.04f))
+            val ramp = sin(((clamped - inStartAt) / rampWidth).coerceIn(0f, 1f) * (PI.toFloat() / 2f))
+            return base * ramp
+        }
     }
 
     private fun lanesFor(plan: TransitionPlan) = Lanes(
         style = MixStyleId.of(plan.mixStyle)?.let { MixStyles[it] } ?: MixStyles[MixStyleId.CROSSFADE],
         advanced = true,
         echoSeconds = plan.echoSeconds,
+        inStartFraction = plan.inStartFraction,
     )
 
     private var fadeStartedAt = 0L
@@ -985,6 +1032,7 @@ class CrossfadeController(
             // The marker describes a transition that is no longer going to
             // happen, and the flag a mix that is no longer running; both would
             // otherwise sit on screen for as long as the party lasts.
+            releasePreparedStemsIfNeeded()
             AppSettings.smartTransitionWindow.value = null
             AppSettings.smartMixInProgress.value = false
             return
@@ -992,6 +1040,7 @@ class CrossfadeController(
         // Bit-perfect output carries one stream to the DAC, unchanged. A blend
         // needs two, with gain on both, so the queue plays gapless instead.
         if (BitPerfectOutput.status.value.active) {
+            releasePreparedStemsIfNeeded()
             AppSettings.smartTransitionWindow.value = null
             return
         }
@@ -999,6 +1048,7 @@ class CrossfadeController(
         // previous pair is stale — the last track of a queue should not still be
         // claiming both songs are measured.
         if (!player.hasNextMediaItem()) {
+            releasePreparedStemsIfNeeded()
             AppSettings.smartTransitionWindow.value = null
             return
         }
@@ -1021,6 +1071,7 @@ class CrossfadeController(
         // measurement is the same either way, so it may as well be made during
         // the loop rather than after it.
         if (player.repeatMode == Player.REPEAT_MODE_ONE) {
+            releasePreparedStemsIfNeeded()
             if (AppSettings.smartFadeEnabled.value) requestAnalysisAround(player, duration)
             // Stale otherwise: the marker would keep describing the transition
             // planned for this pair before the loop went on, at a point the
@@ -1037,6 +1088,7 @@ class CrossfadeController(
             considerSmartTransition(duration)
             return
         }
+        releasePreparedStemsIfNeeded()
 
         if (configuredFadeMs() <= 0L) return
         // Repeat-all over a one-item queue resolves "next" to the current item:
@@ -1111,6 +1163,7 @@ class CrossfadeController(
         val advanced = true
 
         val currentSec = player.currentPosition / 1000.0
+        val (stemsReady, vocalsStemReady) = stemsCapability()
         val input = MixPlanInput(
             out = currentAnalysis,
             into = nextAnalysis,
@@ -1120,6 +1173,9 @@ class CrossfadeController(
             inDurationSec = nextDuration / 1000.0,
             earliestOutSec = currentSec + PLAN_LEAD_SEC,
             maxBars = AUTOMIX_MAX_BARS,
+            stemsReady = stemsReady,
+            vocalsStemReady = vocalsStemReady,
+            forcedStyle = AppSettings.automixForcedStyle.value,
         )
         val natural = MixPlanner.plan(input)
         val seam = seamReason(currentItem, nextItem, duration / 1000.0, natural.mixOutSec)
@@ -1217,6 +1273,27 @@ class CrossfadeController(
                 plan.transitionStart, plan.transitionEnd, plan.incomingCueTime,
                 plan.incomingPlaybackRate / plan.outgoingPlaybackRate.coerceAtLeast(0.01),
             )
+        }
+        val remainingSec = plan.transitionStart - currentSec
+        if (plan.usesStems && remainingSec <= STEMS_PREPARE_LEAD_SEC && remainingSec > -plan.fadeSeconds) {
+            val key = "${currentItem.mediaId}|${nextItem.mediaId}|${plan.transitionStart.roundToLong()}"
+            if (preparedStemsKey != key) {
+                preparedStemsKey = key
+                val inStartSec = plan.incomingCueTime.coerceAtLeast(0.0)
+                val inEndSec = inStartSec + plan.fadeSeconds * plan.incomingPlaybackRate + 1.0
+                onPrepareTransitionStems(
+                    currentItem,
+                    duration,
+                    plan.transitionStart,
+                    plan.transitionEnd + 1.0,
+                    nextItem,
+                    nextDuration,
+                    inStartSec,
+                    inEndSec,
+                )
+            }
+        } else {
+            releasePreparedStemsIfNeeded()
         }
         if (SleepTimer.afterTrack.value) {
             // Automix would start blending into the next track here; the sleep
@@ -1914,11 +1991,11 @@ class CrossfadeController(
         val outgoingAt = (progress + outgoingLead).coerceIn(0f, 1f)
 
         player.volume = lanes.gain(false, progress)
-        // The fader carries the repeats too, so an echo out leaves it up and
-        // fades the dry signal in the chain instead — see [rideLanes].
+        // The fader carries the echo and reverb tails too, so either leaves it
+        // up and fades the dry signal in the chain instead — see [rideLanes].
         out.volume = when {
             ranOn(out) -> 0f
-            lanes.echo -> 1f
+            lanes.echo || lanes.outReverb -> 1f
             else -> lanes.gain(true, progress)
         }
         onBlendHeadroom(headroomFor(lanes.gain(false, outgoingAt), outgoingLevel(heard + outgoingLead, wallSpan)))
@@ -1955,11 +2032,12 @@ class CrossfadeController(
         } else {
             configuredFadeMs() <= 0L
         }
-        // An echo out rings past the end of the blend, carried by the outgoing
-        // player's own silenced audio, so that player is kept until its tail
-        // has been heard out.
-        val tailDone = !lanes.echo || heard >= lanes.echoEndsAt + lanes.echoTailMs / wallSpan
-        val done = (progress >= 1f && tailDone) || settingSwitchedOff
+        // Echo and reverb tails ring past the end of the blend, carried by the
+        // outgoing player's own silenced audio, so that player is kept until the
+        // tails have been heard out.
+        val echoTailDone = !lanes.echo || heard >= lanes.echoEndsAt + lanes.echoTailMs / wallSpan
+        val reverbTailDone = !lanes.outReverb || heard >= lanes.reverbEndsAt + REVERB_TAIL_MS / wallSpan
+        val done = (progress >= 1f && echoTailDone && reverbTailDone) || settingSwitchedOff
         if (done) {
             // A blend cut short before its midpoint still ends on the incoming
             // track — it is the one playing on, and what [finish] keeps.
@@ -2579,12 +2657,15 @@ class CrossfadeController(
         releaseHold()
         // Unconditional and idempotent, like the speed reset below: correct
         // whether or not this transition ever filtered anything.
-        // The echo's dry gain is what silenced the outgoing track, and parking
-        // it restores full level: silence the player first so the audio its
-        // sink writes before the stop below can never be heard.
-        if (handedOff && lanes.echo) outgoing?.volume = 0f
+        // The echo or reverb dry gain is what silenced the outgoing track, and
+        // parking it restores full level: silence the player first so the audio
+        // its sink writes before the stop below can never be heard.
+        if (handedOff && (lanes.echo || lanes.outReverb)) outgoing?.volume = 0f
         filters.open()
         filters.parkEchoes()
+        filters.parkReverbs()
+        filters.resetStems()
+        releasePreparedStemsIfNeeded()
         onBlendHeadroom(1f)
         lanes = Lanes()
         incomingStarted = true
@@ -2715,6 +2796,30 @@ class CrossfadeController(
                 filters.incomingEcho(delaySeconds, send, dry)
             }
         }
+
+        override fun incomingReverb(send: Float, dry: Float) {
+            if (handedOff) filters.incomingReverb(send, dry) else filters.outgoingReverb(send, dry)
+        }
+
+        override fun outgoingReverb(send: Float, dry: Float) {
+            if (handedOff) filters.outgoingReverb(send, dry) else filters.incomingReverb(send, dry)
+        }
+
+        override fun incomingStems(drums: Float, bass: Float, other: Float, vocals: Float) {
+            if (handedOff) {
+                filters.incomingStems(drums, bass, other, vocals)
+            } else {
+                filters.outgoingStems(drums, bass, other, vocals)
+            }
+        }
+
+        override fun outgoingStems(drums: Float, bass: Float, other: Float, vocals: Float) {
+            if (handedOff) {
+                filters.outgoingStems(drums, bass, other, vocals)
+            } else {
+                filters.incomingStems(drums, bass, other, vocals)
+            }
+        }
     }
 
     /**
@@ -2725,7 +2830,8 @@ class CrossfadeController(
      * where the outgoing sink has not reached the blend yet and stays open.
      *
      * Driven off the same progress as the faders, so a pause parks the
-     * filters, the EQ and the echo exactly where it parks the fade.
+     * filters, the EQ, the stems, the reverb and the echo exactly where it
+     * parks the fade.
      */
     private fun rideLanes(incomingAt: Float, outgoingAt: Float?) {
         rideSide(outgoing = false, incomingAt)
@@ -2743,32 +2849,65 @@ class CrossfadeController(
         if (!outgoing) {
             tracks.incoming(lowPass, highPass)
             tracks.incomingEq(low, mid, high)
+            if (lanes.stems) {
+                tracks.incomingStems(
+                    lanes.value(false, MixLane.STEM_DRUMS, x).coerceIn(0f, 1f),
+                    lanes.value(false, MixLane.STEM_BASS, x).coerceIn(0f, 1f),
+                    lanes.value(false, MixLane.STEM_OTHER, x).coerceIn(0f, 1f),
+                    lanes.value(false, MixLane.STEM_VOCALS, x).coerceIn(0f, 1f),
+                )
+            }
+            if (lanes.inReverb) {
+                val rev = lanes.value(false, MixLane.REVERB, x).coerceIn(0f, 1f)
+                if (rev > 0.001f) tracks.incomingReverb(rev, 1f)
+            }
             return
         }
         tracks.outgoing(lowPass, highPass)
         tracks.outgoingEq(low, mid, high)
+        if (lanes.stems) {
+            tracks.outgoingStems(
+                lanes.value(true, MixLane.STEM_DRUMS, x).coerceIn(0f, 1f),
+                lanes.value(true, MixLane.STEM_BASS, x).coerceIn(0f, 1f),
+                lanes.value(true, MixLane.STEM_OTHER, x).coerceIn(0f, 1f),
+                lanes.value(true, MixLane.STEM_VOCALS, x).coerceIn(0f, 1f),
+            )
+        }
         // The echo stage is left alone until the beat that feeds it; from
         // there the style's gain lane is the dry level, and the repeats ring
         // on after it.
-        if (lanes.echo && x >= lanes.echoFrom) {
+        val echoActive = lanes.echo && x >= lanes.echoFrom
+        if (echoActive) {
             tracks.outgoingEcho(lanes.echoSecondsF, lanes.value(true, MixLane.ECHO, x).coerceIn(0f, 1f), lanes.gain(true, x))
+        }
+        // When both echo and reverb run, echo already applies the outgoing dry
+        // gain, so reverb leaves dry at 1f to avoid squaring the fade curve.
+        if (lanes.outReverb && x >= lanes.reverbFrom) {
+            val revDry = if (echoActive) 1f else lanes.gain(true, x)
+            tracks.outgoingReverb(lanes.value(true, MixLane.REVERB, x).coerceIn(0f, 1f), revDry)
         }
     }
 
     /**
      * How loud the outgoing track actually is at [progress] — uncapped, since
-     * an echo tail runs past the end of the blend — for the headroom trim and
-     * the mix view: its fader, or with an echo out, where the fader stays up
-     * for the repeats and the chain does the fading, the louder of its dry
-     * signal and its repeats.
+     * echo and reverb tails run past the end of the blend — for the headroom
+     * trim and the mix view.
      */
     private fun outgoingLevel(progress: Float, wallSpan: Float, style: Lanes = lanes): Float {
-        val dry = style.gain(true, progress)
-        if (!style.echo) return dry
-        val send = style.value(true, MixLane.ECHO, progress.coerceIn(0f, 1f)).coerceIn(0f, 1f)
-        val sinceEcho = (progress - style.echoEndsAt) * wallSpan
-        val tail = if (sinceEcho > 0f) ECHO_LEVEL * ECHO_DECAY.pow(sinceEcho / (style.echoSecondsF * 1000f)) else 0f
-        return maxOf(dry, ECHO_LEVEL * send, tail)
+        var level = style.gain(true, progress)
+        if (style.echo) {
+            val send = style.value(true, MixLane.ECHO, progress.coerceIn(0f, 1f)).coerceIn(0f, 1f)
+            val sinceEcho = (progress - style.echoEndsAt) * wallSpan
+            val tail = if (sinceEcho > 0f) ECHO_LEVEL * ECHO_DECAY.pow(sinceEcho / (style.echoSecondsF * 1000f)) else 0f
+            level = maxOf(level, ECHO_LEVEL * send, tail)
+        }
+        if (style.outReverb) {
+            val send = style.value(true, MixLane.REVERB, progress.coerceIn(0f, 1f)).coerceIn(0f, 1f)
+            val sinceRev = (progress - style.reverbEndsAt) * wallSpan
+            val tail = if (sinceRev > 0f) REVERB_LEVEL * REVERB_DECAY.pow(sinceRev / REVERB_TAIL_MS) else 0f
+            level = maxOf(level, REVERB_LEVEL * send, tail)
+        }
+        return level
     }
 
     /**
@@ -3188,6 +3327,14 @@ class CrossfadeController(
          */
         const val ECHO_LEVEL = 0.5f
         const val ECHO_DECAY = 0.4f
+
+        /** How far ahead of a stem-based mix its targeted windows begin separating. */
+        const val STEMS_PREPARE_LEAD_SEC = 25.0
+
+        /** Wash-out reverb tail duration and headroom estimate (mirrored from TransitionFilterProcessor). */
+        const val REVERB_TAIL_MS = 900f
+        const val REVERB_LEVEL = 0.45f
+        const val REVERB_DECAY = 0.05f
 
         /** Grace after the incoming track starts before its position is trusted for phase. */
         const val LOCK_START_MS = 300L
