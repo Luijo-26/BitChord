@@ -95,6 +95,7 @@ class DspChain(
             spatialEnabled = spatial.enabled,
             transitionFiltering = transition.isFiltering,
             echoEngaged = transition.isEchoing,
+            reverbEngaged = transition.isReverbing,
         )
 
         loudness.process(block)
@@ -129,4 +130,5 @@ internal fun dspNeedsLimiter(
     spatialEnabled: Boolean,
     transitionFiltering: Boolean,
     echoEngaged: Boolean,
-): Boolean = equalizerShaping || spatialEnabled || transitionFiltering || echoEngaged
+    reverbEngaged: Boolean = false,
+): Boolean = equalizerShaping || spatialEnabled || transitionFiltering || echoEngaged || reverbEngaged

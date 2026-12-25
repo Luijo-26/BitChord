@@ -262,15 +262,18 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
     fun setReverb(send: Float, dry: Float) {
         val rate = echoFormatRate
         val channels = echoFormatChannels
-        if (!reverbEngaged) {
-            if (rate > 0 && channels > 0) {
-                val existing = reverbState
-                if (existing == null || existing.sampleRate != rate || existing.channels != channels) {
-                    pendingReverbState = ReverbState(rate, channels)
-                }
+        var bump = !reverbEngaged
+        if (rate > 0 && channels > 0) {
+            val existing = reverbState
+            val pending = pendingReverbState
+            val existingMatches = existing != null && existing.sampleRate == rate && existing.channels == channels
+            val pendingMatches = pending != null && pending.sampleRate == rate && pending.channels == channels
+            if (!existingMatches && !pendingMatches) {
+                pendingReverbState = ReverbState(rate, channels)
+                bump = true
             }
-            reverbGeneration++
         }
+        if (bump) reverbGeneration++
         reverbTargetSend = send.coerceIn(0f, 1f)
         reverbTargetDry = dry.coerceIn(0f, 1f)
         reverbEngaged = true
@@ -696,6 +699,7 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
         val state = reverbState
         val channels = channelCount
         val samples = block.samples
+        if (channels <= 0 || frameCount * channels > samples.size) return
         val targetSend = reverbTargetSend
         val targetDry = reverbTargetDry
         val sendStep = (targetSend - reverbSend) / frameCount

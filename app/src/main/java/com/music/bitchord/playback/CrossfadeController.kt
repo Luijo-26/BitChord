@@ -1452,7 +1452,11 @@ class CrossfadeController(
         incomingStarted = true
         planInFlight = plan
         pendingTakenMixDetail = if (smart && plan != null) formatTakenMixDetail(plan) else null
-        pendingTakenMixMediaId = if (smart && plan != null) into.getMediaItemAt(nextIndex).mediaId else null
+        pendingTakenMixMediaId = if (smart && plan != null && nextIndex in 0 until out.mediaItemCount) {
+            out.getMediaItemAt(nextIndex).mediaId
+        } else {
+            null
+        }
         armDeadline = SystemClock.elapsedRealtime() + ARM_TIMEOUT_MS + rampSteps * beatMs
         handedOff = false
         outgoing = out
@@ -1976,8 +1980,8 @@ class CrossfadeController(
         // An echo out rings past the end of the blend, carried by the outgoing
         // player's own silenced audio, so that player is kept until its tail
         // has been heard out.
-        val echoDone = !lanes.echo || heard >= lanes.echoEndsAt + lanes.echoTailMs / wallSpan
-        val reverbDone = !lanes.reverb || heard >= lanes.reverbEndsAt + lanes.reverbTailMs / wallSpan
+        val echoDone = !lanes.echo || wallSpan <= 0f || heard >= lanes.echoEndsAt + lanes.echoTailMs / wallSpan
+        val reverbDone = !lanes.reverb || wallSpan <= 0f || heard >= lanes.reverbEndsAt + lanes.reverbTailMs / wallSpan
         val tailDone = echoDone && reverbDone
         val done = (progress >= 1f && tailDone) || settingSwitchedOff
         if (done) {
