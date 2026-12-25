@@ -113,6 +113,16 @@ data class TrackAnalysis(
      * judge one bar's loudness, which the 240-point [energyCurve] is not.
      */
     val levelWindows: List<CurveWindow> = emptyList(),
+    /**
+     * 16-step bar-aligned full-band onset fingerprint (0..1, peak-normalized)
+     * from the native DSP analyzer. Empty when not computed.
+     */
+    val rhythmProfile: List<Double> = emptyList(),
+    /**
+     * 16-step bar-aligned low-band (<150 Hz) onset fingerprint (0..1,
+     * peak-normalized) from the native DSP analyzer. Empty when not computed.
+     */
+    val lowRhythmProfile: List<Double> = emptyList(),
 ) {
     /**
      * Whether this analysis actually describes a track, as opposed to standing

@@ -1621,4 +1621,14 @@
     <string name="connect_footer">같은 Wi-Fi 또는 이더넷 네트워크, 이 휴대전화의 핫스팟, USB 테더링에서 작동합니다. 페어링한 PC는 다시 시작하거나 IP 주소가 바뀌어도 자동으로 다시 연결됩니다.</string>
     <string name="connect_download_pc">PC용 BitChord 다운로드</string>
     <string name="connect_download_pc_subtitle">데스크톱 앱, GitHub에서 무료</string>
+    <string name="automix_mix_style">믹스 스타일</string>
+    <string name="automix_mix_style_subtitle">Automix가 장르 간 전환을 처리하는 방식을 안내합니다</string>
+    <string name="automix_style_auto">자동</string>
+    <string name="automix_style_auto_subtitle">BPM, 키, 보컬, 리듬에 맞춰 자동으로 조절합니다</string>
+    <string name="automix_style_smooth">부드럽게</string>
+    <string name="automix_style_smooth_subtitle">멜로딕 브리지, 브레이크다운, 은은한 리버브를 선호합니다</string>
+    <string name="automix_style_club">클럽 DJ</string>
+    <string name="automix_style_club_subtitle">필터 스윕, 빌드업, 드롭 전환을 선호합니다</string>
+    <string name="automix_style_quick">빠른 컷</string>
+    <string name="automix_style_quick_subtitle">빠른 교체, 텐션 컷, 짧은 에코 아웃을 선호합니다</string>
 </resources>

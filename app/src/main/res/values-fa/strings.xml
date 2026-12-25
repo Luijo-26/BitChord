@@ -1543,4 +1543,14 @@
     <string name="smart_track_buffering_subtitle">ذخیره موقت کل آهنگ برای جلوگیری از قطع پخش. فضای ذخیره‌سازی و داده بیشتری مصرف می‌کند</string>
     <string name="connect_download_pc">دانلود BitChord برای رایانه</string>
     <string name="connect_download_pc_subtitle">برنامهٔ دسکتاپ، رایگان در GitHub</string>
+    <string name="automix_mix_style">سبک میکس</string>
+    <string name="automix_mix_style_subtitle">نحوه مدیریت انتقال بین سبک‌های مختلف توسط Automix را تعیین می‌کند</string>
+    <string name="automix_style_auto">خودکار</string>
+    <string name="automix_style_auto_subtitle">به‌طور خودکار با BPM، گام، آواز و ریتم هماهنگ می‌شود</string>
+    <string name="automix_style_smooth">نرم</string>
+    <string name="automix_style_smooth_subtitle">پل‌های ملودیک، بریک‌داون‌ها و دنباله ریورب ملایم را ترجیح می‌دهد</string>
+    <string name="automix_style_club">دی‌جی کلاب</string>
+    <string name="automix_style_club_subtitle">جاروب فیلتر، بیلدآپ و ورود مستقیم به دراپ را ترجیح می‌دهد</string>
+    <string name="automix_style_quick">برش سریع</string>
+    <string name="automix_style_quick_subtitle">تعویض سریع، برش تنش و اکوی کوتاه را ترجیح می‌دهد</string>
 </resources>

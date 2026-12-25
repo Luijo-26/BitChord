@@ -19,6 +19,7 @@
 
 package com.music.bitchord.playback.smart
 
+import com.music.bitchord.data.settings.AutomixStylePreference
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -62,6 +63,8 @@ data class MixPlanInput(
     val maxBars: Int = 16,
     /** Set to make this join gapless whatever the analysis says (the same album, a late seek). */
     val seamReason: String? = null,
+    /** Listener's preferred mixing style bias. */
+    val stylePreference: AutomixStylePreference = AutomixStylePreference.AUTO,
 )
 
 data class MixPlan(
@@ -344,6 +347,8 @@ object MixPlanner {
         val inConf = if (haveAnalysis) into.headBeats?.confidence else null
         val outKey = camelot(out.key)
         val inKey = camelot(into.key)
+        val outRhythm = if (out.isUsable) RhythmClassifier.classify(out).family else RhythmFamily.UNKNOWN
+        val inRhythm = if (haveAnalysis) RhythmClassifier.classify(into).family else RhythmFamily.UNKNOWN
         val facts = PairFacts(
             haveAnalysis = haveAnalysis,
             outGrid = outGrid != null,
@@ -360,6 +365,10 @@ object MixPlanner {
             barsAvailable = barsAvailable,
             outId = input.outId,
             inId = input.inId,
+            rhythmsClash = haveAnalysis && RhythmClassifier.rhythmsClash(outRhythm, inRhythm),
+            outRhythm = outRhythm,
+            inRhythm = inRhythm,
+            stylePreference = input.stylePreference,
         )
 
         var decision = input.seamReason?.let {
@@ -534,6 +543,8 @@ object MixPlanner {
             mixStyle = style.id.id,
             mixStyleName = style.name,
             inStartFraction = style.inStartsAt,
+            outRhythm = plan.facts.outRhythm.takeIf { it != RhythmFamily.UNKNOWN }?.label.orEmpty(),
+            inRhythm = plan.facts.inRhythm.takeIf { it != RhythmFamily.UNKNOWN }?.label.orEmpty(),
         )
     }
 }

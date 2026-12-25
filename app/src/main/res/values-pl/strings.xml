@@ -1826,4 +1826,14 @@
     <string name="connect_footer">Działa w tej samej sieci Wi-Fi lub Ethernet, przez hotspot tego telefonu i przez udostępnianie internetu przez USB. Sparowany komputer łączy się ponownie sam, nawet po restarcie lub zmianie adresu IP.</string>
     <string name="connect_download_pc">Pobierz BitChord na komputer</string>
     <string name="connect_download_pc_subtitle">Aplikacja na komputer, za darmo na GitHubie</string>
+    <string name="automix_mix_style">Styl miksowania</string>
+    <string name="automix_mix_style_subtitle">Określa sposób przejść między gatunkami w Automix</string>
+    <string name="automix_style_auto">Automatyczny</string>
+    <string name="automix_style_auto_subtitle">Automatycznie dopasowuje się do BPM, tonacji, wokalu i rytmu</string>
+    <string name="automix_style_smooth">Płynny</string>
+    <string name="automix_style_smooth_subtitle">Preferuje melodyjne przejścia, breakdowny i łagodny pogłos</string>
+    <string name="automix_style_club">DJ klubowy</string>
+    <string name="automix_style_club_subtitle">Preferuje przejścia filtrem, narastania i wejścia na drop</string>
+    <string name="automix_style_quick">Szybkie cięcie</string>
+    <string name="automix_style_quick_subtitle">Preferuje szybkie zmiany, cięcia napięcia i krótkie echa</string>
 </resources>

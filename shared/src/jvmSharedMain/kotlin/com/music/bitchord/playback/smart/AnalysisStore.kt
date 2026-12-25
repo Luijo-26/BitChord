@@ -203,6 +203,8 @@ class AnalysisStore(
         val tailBeats: StoredBeats? = null,
         val vocalWindows: List<StoredCurve> = emptyList(),
         val levelWindows: List<StoredCurve> = emptyList(),
+        val rhythmProfile: List<Double> = emptyList(),
+        val lowRhythmProfile: List<Double> = emptyList(),
     ) {
         fun toAnalysis(trackId: String) = TrackAnalysis(
             status = TrackAnalysis.STATUS_READY,
@@ -233,6 +235,8 @@ class AnalysisStore(
             tailBeats = tailBeats?.toSide(),
             vocalWindows = vocalWindows.map { it.toWindow() },
             levelWindows = levelWindows.map { it.toWindow() },
+            rhythmProfile = rhythmProfile,
+            lowRhythmProfile = lowRhythmProfile,
         )
 
         companion object {
@@ -263,6 +267,8 @@ class AnalysisStore(
                 tailBeats = analysis.tailBeats?.let(StoredBeats::of),
                 vocalWindows = analysis.vocalWindows.map(StoredCurve::of),
                 levelWindows = analysis.levelWindows.map(StoredCurve::of),
+                rhythmProfile = analysis.rhythmProfile.map(::round),
+                lowRhythmProfile = analysis.lowRhythmProfile.map(::round),
             )
         }
     }
@@ -331,7 +337,7 @@ class AnalysisStore(
          * re-analysis costs seconds, and a beat grid interpreted under the wrong
          * assumptions is silently wrong for the life of the file.
          */
-        const val SCHEMA_VERSION = 3
+        const val SCHEMA_VERSION = 4
 
         /** A few thousand tracks' worth, at tens of kilobytes each. */
         const val MAX_ENTRIES = 2_000

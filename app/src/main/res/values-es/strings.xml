@@ -1751,4 +1751,14 @@
     <string name="connect_footer">Funciona en la misma red Wi-Fi o Ethernet, en el punto de acceso de este teléfono y mediante anclaje por USB. Un PC vinculado se vuelve a conectar solo, incluso tras reiniciarse o cambiar de dirección IP.</string>
     <string name="connect_download_pc">Descargar BitChord para PC</string>
     <string name="connect_download_pc_subtitle">La app de escritorio, gratis en GitHub</string>
+    <string name="automix_mix_style">Estilo de mezcla</string>
+    <string name="automix_mix_style_subtitle">Guía cómo Automix maneja las transiciones entre géneros</string>
+    <string name="automix_style_auto">Automático</string>
+    <string name="automix_style_auto_subtitle">Se adapta automáticamente a BPM, tonalidad, voces y ritmo</string>
+    <string name="automix_style_smooth">Suave</string>
+    <string name="automix_style_smooth_subtitle">Prioriza puentes melódicos, breakdowns y colas de reverb suaves</string>
+    <string name="automix_style_club">DJ de club</string>
+    <string name="automix_style_club_subtitle">Prioriza barridos de filtro, buildups y caídas al drop</string>
+    <string name="automix_style_quick">Corte rápido</string>
+    <string name="automix_style_quick_subtitle">Prioriza cambios rápidos, cortes de tensión y ecos cortos</string>
 </resources>

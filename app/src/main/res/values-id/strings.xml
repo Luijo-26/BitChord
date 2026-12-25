@@ -1745,4 +1745,14 @@
     <string name="connect_footer">Berfungsi di jaringan Wi-Fi atau Ethernet yang sama, di hotspot ponsel ini, dan lewat tethering USB. PC yang sudah tersambung akan terhubung kembali sendiri, bahkan setelah dimulai ulang atau berganti alamat IP.</string>
     <string name="connect_download_pc">Unduh BitChord untuk PC</string>
     <string name="connect_download_pc_subtitle">Aplikasi desktop, gratis di GitHub</string>
+    <string name="automix_mix_style">Gaya mix</string>
+    <string name="automix_mix_style_subtitle">Mengatur cara Automix menangani transisi lintas genre</string>
+    <string name="automix_style_auto">Otomatis</string>
+    <string name="automix_style_auto_subtitle">Menyesuaikan BPM, nada, vokal, dan ritme secara otomatis</string>
+    <string name="automix_style_smooth">Halus</string>
+    <string name="automix_style_smooth_subtitle">Mengutamakan jembatan melodi, breakdown, dan ekor reverb lembut</string>
+    <string name="automix_style_club">DJ klub</string>
+    <string name="automix_style_club_subtitle">Mengutamakan sapuan filter, buildup, dan transisi drop</string>
+    <string name="automix_style_quick">Potong cepat</string>
+    <string name="automix_style_quick_subtitle">Mengutamakan pergantian cepat, potongan tegang, dan echo singkat</string>
 </resources>

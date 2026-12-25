@@ -107,6 +107,8 @@ object TrackFeatures {
         val lowEnergyCurve: List<EnergySample>,
         val mixInCandidates: List<MixCandidate>,
         val mixOutCandidates: List<MixCandidate>,
+        val rhythmProfile: List<Double> = emptyList(),
+        val lowRhythmProfile: List<Double> = emptyList(),
     )
 
     fun parse(root: JsonObject): Features = Features(
@@ -132,6 +134,8 @@ object TrackFeatures {
         lowEnergyCurve = root.energyCurve("lowEnergyCurve"),
         mixInCandidates = root.cuePoints("mixInCandidates"),
         mixOutCandidates = root.cuePoints("mixOutCandidates"),
+        rhythmProfile = root.doubles("rhythmProfile"),
+        lowRhythmProfile = root.doubles("lowRhythmProfile"),
     )
 
     private fun JsonObject.number(name: String): Double =

@@ -1784,4 +1784,14 @@
     <string name="connect_footer">פועל באותה רשת Wi-Fi או Ethernet, בנקודה החמה של הטלפון ובשיתוף אינטרנט דרך USB. מחשב משויך מתחבר מחדש בעצמו, גם אחרי הפעלה מחדש או שינוי כתובת IP.</string>
     <string name="connect_download_pc">הורדת BitChord למחשב</string>
     <string name="connect_download_pc_subtitle">אפליקציית המחשב, בחינם ב-GitHub</string>
+    <string name="automix_mix_style">סגנון מיקס</string>
+    <string name="automix_mix_style_subtitle">מכווין כיצד Automix מבצע מעברים בין ז\'אנרים</string>
+    <string name="automix_style_auto">אוטומטי</string>
+    <string name="automix_style_auto_subtitle">מותאם אוטומטית ל-BPM, סולם, שירה וקצב</string>
+    <string name="automix_style_smooth">חלק</string>
+    <string name="automix_style_smooth_subtitle">מעדיף גשרים מלודיים, ברייקדאונים וזנבות ריברב רכים</string>
+    <string name="automix_style_club">DJ מועדונים</string>
+    <string name="automix_style_club_subtitle">מעדיף סריקות פילטר, בניית מתח ונחיתה על הדרופ</string>
+    <string name="automix_style_quick">חיתוך מהיר</string>
+    <string name="automix_style_quick_subtitle">מעדיף החלפות מהירות, חיתוכי מתח והדים קצרים</string>
 </resources>

@@ -17,6 +17,8 @@
 
 package com.music.bitchord.playback.smart
 
+import com.music.bitchord.data.settings.AutomixStylePreference
+
 /** What the planner knows about the pair, from both songs' analysis. */
 data class PairFacts(
     /** Both songs are analysed. */
@@ -39,6 +41,12 @@ data class PairFacts(
     val barsAvailable: Int,
     val outId: String,
     val inId: String,
+    /** Whether the two tracks' 16-step groove families clash. */
+    val rhythmsClash: Boolean = false,
+    val outRhythm: RhythmFamily = RhythmFamily.UNKNOWN,
+    val inRhythm: RhythmFamily = RhythmFamily.UNKNOWN,
+    /** Listener's preferred mixing style bias. */
+    val stylePreference: AutomixStylePreference = AutomixStylePreference.AUTO,
 )
 
 data class MixDecision(
@@ -60,7 +68,7 @@ object MixStrategy {
 
     private class Strategy(
         val name: String,
-        val why: String,
+        val why: (PairFacts) -> String,
         val applies: (PairFacts) -> Boolean,
         val candidates: (PairFacts) -> List<Pair<MixStyleId, Int>>,
     )
@@ -68,8 +76,8 @@ object MixStrategy {
     private val STRATEGIES = listOf(
         Strategy(
             name = "groove",
-            why = "one tempo, keys and vocals clear",
-            applies = { it.beatLocked && !it.soft && !it.keysClash && !it.vocalClash },
+            why = { "one tempo, keys and vocals clear" },
+            applies = { it.beatLocked && !it.soft && !it.keysClash && !it.vocalClash && !it.rhythmsClash },
             candidates = {
                 listOf(
                     MixStyleId.BASS_SWAP to 2,
@@ -80,34 +88,123 @@ object MixStrategy {
         ),
         Strategy(
             name = "groove-clash",
-            why = "one tempo, but the keys or the vocals clash: kept short",
-            applies = { it.beatLocked && !it.soft },
+            why = { "one tempo, but the keys or the vocals clash: kept short" },
+            applies = { it.beatLocked && !it.soft && !it.rhythmsClash },
             candidates = {
-                listOf(
-                    MixStyleId.BEAT_ECHO_OUT to if (it.vocalClash) 2 else 1,
-                    MixStyleId.QUICK_SWAP to if (it.vocalClash) 1 else 2,
-                )
+                buildList {
+                    add(MixStyleId.BEAT_ECHO_OUT to if (it.vocalClash) 2 else 1)
+                    add(MixStyleId.QUICK_SWAP to if (it.vocalClash) 1 else 2)
+                    if (it.stylePreference == AutomixStylePreference.SMOOTH && it.vocalClash) {
+                        add(MixStyleId.VOCAL_BRIDGE to 3)
+                    }
+                }
+            },
+        ),
+        Strategy(
+            name = "crossover",
+            why = { f ->
+                if (f.outRhythm != RhythmFamily.UNKNOWN && f.inRhythm != RhythmFamily.UNKNOWN) {
+                    "rhythms clash (${f.outRhythm.label} → ${f.inRhythm.label}): crossover transition"
+                } else {
+                    "rhythms clash: crossover transition"
+                }
+            },
+            applies = { it.outGrid && !it.soft && it.rhythmsClash },
+            candidates = { f ->
+                when {
+                    f.keysClash -> listOf(
+                        MixStyleId.TENSION_CUT to 3,
+                        MixStyleId.SAMPLE_BUILDUP_DROP to 2,
+                        MixStyleId.ECHO_OUT to 1,
+                    )
+                    f.vocalClash -> listOf(
+                        MixStyleId.ECHO_OUT to 2,
+                        MixStyleId.TENSION_CUT to 2,
+                        MixStyleId.MELODIC_BRIDGE to 1,
+                    )
+                    f.strongEntry -> listOf(
+                        MixStyleId.SAMPLE_BUILDUP_DROP to 3,
+                        MixStyleId.TENSION_CUT to 2,
+                        MixStyleId.MELODIC_BRIDGE to 1,
+                    )
+                    else -> listOf(
+                        MixStyleId.MELODIC_BRIDGE to 3,
+                        MixStyleId.BREAKDOWN_HANDOFF to 2,
+                        MixStyleId.SAMPLE_BUILDUP_DROP to 2,
+                    )
+                }
             },
         ),
         Strategy(
             name = "phrase",
-            why = "tempi too far apart to match: placed on the phrase",
+            why = { "tempi too far apart to match: placed on the phrase" },
             applies = { it.outGrid && !it.soft },
-            candidates = {
-                if (it.vocalClash || it.keysClash) {
-                    listOf(MixStyleId.ECHO_OUT to 2, MixStyleId.FILTER_HANDOVER to 1)
-                } else {
-                    listOf(MixStyleId.FILTER_HANDOVER to 2, MixStyleId.ECHO_OUT to 1)
+            candidates = { f ->
+                when {
+                    f.vocalClash -> listOf(
+                        MixStyleId.ECHO_OUT to 2,
+                        MixStyleId.FILTER_HANDOVER to 1,
+                        MixStyleId.MELODIC_BRIDGE to 1,
+                    )
+                    f.keysClash -> listOf(
+                        MixStyleId.TENSION_CUT to 2,
+                        MixStyleId.ECHO_OUT to 2,
+                        MixStyleId.FILTER_HANDOVER to 1,
+                    )
+                    f.strongEntry -> listOf(
+                        MixStyleId.SAMPLE_BUILDUP_DROP to 2,
+                        MixStyleId.FILTER_HANDOVER to 2,
+                        MixStyleId.MELODIC_BRIDGE to 1,
+                    )
+                    else -> listOf(
+                        MixStyleId.FILTER_HANDOVER to 2,
+                        MixStyleId.MELODIC_BRIDGE to 2,
+                        MixStyleId.BREAKDOWN_HANDOFF to 1,
+                        MixStyleId.ECHO_OUT to 1,
+                    )
                 }
             },
         ),
         Strategy(
             name = "soft",
-            why = "a loose pulse: no beat mix",
+            why = { "a loose pulse: no beat mix" },
             applies = { it.soft },
             candidates = { listOf(MixStyleId.SOFT_LANDING to 1) },
         ),
     )
+
+    private fun applyPreference(
+        candidates: List<Pair<MixStyleId, Int>>,
+        pref: AutomixStylePreference,
+    ): List<Pair<MixStyleId, Int>> {
+        if (pref == AutomixStylePreference.AUTO) return candidates
+        val boost = when (pref) {
+            AutomixStylePreference.SMOOTH -> setOf(
+                MixStyleId.BASS_SWAP,
+                MixStyleId.MELODIC_BRIDGE,
+                MixStyleId.BREAKDOWN_HANDOFF,
+                MixStyleId.VOCAL_BRIDGE,
+                MixStyleId.FILTER_HANDOVER,
+                MixStyleId.SOFT_LANDING,
+            )
+            AutomixStylePreference.CLUB_DJ -> setOf(
+                MixStyleId.FILTER_SWEEP,
+                MixStyleId.EARLY_HANDOVER,
+                MixStyleId.SAMPLE_BUILDUP_DROP,
+                MixStyleId.TENSION_CUT,
+                MixStyleId.BEAT_ECHO_OUT,
+            )
+            AutomixStylePreference.QUICK_CUT -> setOf(
+                MixStyleId.QUICK_SWAP,
+                MixStyleId.TENSION_CUT,
+                MixStyleId.SAMPLE_BUILDUP_DROP,
+                MixStyleId.ECHO_OUT,
+                MixStyleId.BEAT_ECHO_OUT,
+            )
+            AutomixStylePreference.AUTO -> emptySet()
+        }
+        return candidates.map { (id, w) -> id to if (id in boost) w + 2 else w }
+    }
 
     /** djb2 over the UTF-8 bytes of "out:in", as an unsigned 32-bit number. */
     fun pairHash(outId: String, inId: String): Long {
@@ -139,7 +236,7 @@ object MixStrategy {
         }
         for (s in STRATEGIES) {
             if (!s.applies(f)) continue
-            val selected = pick(s.candidates(f), f)
+            val selected = pick(applyPreference(s.candidates(f), f.stylePreference), f)
             var style = MixStyles[selected]
             var substitute: String? = null
             if (style.onGrid && style.minBars > f.barsAvailable) {
@@ -151,7 +248,7 @@ object MixStrategy {
                 substitute = "short-runway ${selected.id} → ${shorter.id}"
                 style = MixStyles[shorter]
             }
-            return MixDecision(style, selected, s.name, s.why, substitute)
+            return MixDecision(style, selected, s.name, s.why(f), substitute)
         }
         return MixDecision(
             MixStyles[MixStyleId.CROSSFADE], MixStyleId.CROSSFADE, "fallback",

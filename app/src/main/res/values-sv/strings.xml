@@ -1639,4 +1639,14 @@
     <string name="connect_footer">Fungerar i samma Wi-Fi- eller Ethernet-nätverk, via telefonens surfzon och via USB-internetdelning. En parkopplad dator återansluter själv, även efter omstart eller byte av IP-adress.</string>
     <string name="connect_download_pc">Ladda ner BitChord för dator</string>
     <string name="connect_download_pc_subtitle">Datorappen, gratis på GitHub</string>
+    <string name="automix_mix_style">Mixstil</string>
+    <string name="automix_mix_style_subtitle">Styr hur Automix hanterar övergångar mellan genrer</string>
+    <string name="automix_style_auto">Automatisk</string>
+    <string name="automix_style_auto_subtitle">Anpassar sig automatiskt efter BPM, tonart, sång och rytm</string>
+    <string name="automix_style_smooth">Mjuk</string>
+    <string name="automix_style_smooth_subtitle">Prioriterar melodiska bryggor, breakdowns och mjuka reverb</string>
+    <string name="automix_style_club">Klubb-DJ</string>
+    <string name="automix_style_club_subtitle">Prioriterar filtersvep, uppbyggnader och direkta drops</string>
+    <string name="automix_style_quick">Snabbt klipp</string>
+    <string name="automix_style_quick_subtitle">Prioriterar snabba byten, spänningsklipp och korta ekon</string>
 </resources>

@@ -339,6 +339,9 @@ object AppSettings {
     /** The CPU budget used by Beat This! and vocal analysis for Automix. */
     val automixPerformanceMode = MutableStateFlow(AutomixPerformanceMode.BALANCED)
 
+    /** Listener preference for how Automix picks crossover transition styles. */
+    val automixStylePreference = MutableStateFlow(AutomixStylePreference.AUTO)
+
     /**
      * Automix blends two songs in a row from the same album too. Off by
      * default: an album runs gapless, the way it was mastered.
@@ -1268,6 +1271,11 @@ object AppSettings {
                 prefs.getString(KEY_AUTOMIX_PERFORMANCE_MODE, null) ?: AutomixPerformanceMode.BALANCED.name,
             )
         }.getOrDefault(AutomixPerformanceMode.BALANCED)
+        automixStylePreference.value = runCatching {
+            AutomixStylePreference.valueOf(
+                prefs.getString(KEY_AUTOMIX_STYLE, null) ?: AutomixStylePreference.AUTO.name,
+            )
+        }.getOrDefault(AutomixStylePreference.AUTO)
         skipSilence.value = prefs.getBoolean(KEY_SKIP_SILENCE, false)
         smartTrackBuffering.value = SmartBufferingPreference.read(prefs)
         outputPcmMode.value = runCatching {
@@ -1682,6 +1690,11 @@ object AppSettings {
     fun setAutomixPerformanceMode(value: AutomixPerformanceMode) {
         automixPerformanceMode.value = value
         prefs.edit().putString(KEY_AUTOMIX_PERFORMANCE_MODE, value.name).apply()
+    }
+
+    fun setAutomixStylePreference(value: AutomixStylePreference) {
+        automixStylePreference.value = value
+        prefs.edit().putString(KEY_AUTOMIX_STYLE, value.name).apply()
     }
 
     fun setSkipSilence(value: Boolean) {
@@ -2854,6 +2867,7 @@ object AppSettings {
     private const val KEY_SLEEP_TIMER_FADE_OUT = "sleep_timer_fade_out"
     private const val KEY_AUTOMIX_SAME_ALBUM = "automix_same_album"
     private const val KEY_AUTOMIX_PERFORMANCE_MODE = "automix_performance_mode"
+    private const val KEY_AUTOMIX_STYLE = "automix_style_preference"
     private const val KEY_SKIP_SILENCE = "skip_silence"
     private const val KEY_OUTPUT_PCM_MODE = "output_pcm_mode"
     private const val KEY_PREFER_USB_DAC = "prefer_usb_dac"

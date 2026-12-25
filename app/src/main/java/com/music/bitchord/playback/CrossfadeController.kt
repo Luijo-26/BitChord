@@ -26,6 +26,8 @@ import com.music.bitchord.playback.smart.MixStyle
 import com.music.bitchord.playback.smart.MixStyleId
 import com.music.bitchord.playback.smart.MixStyles
 import com.music.bitchord.playback.smart.MixWaveform
+import com.music.bitchord.playback.smart.RhythmClassifier
+import com.music.bitchord.playback.smart.RhythmFamily
 import com.music.bitchord.playback.smart.TrackAnalysis
 import com.music.bitchord.playback.smart.TransitionPlan
 import com.music.bitchord.playback.smart.TransitionStyle
@@ -408,6 +410,14 @@ class CrossfadeController(
          * from. Before it the stage is left alone, not a sample touched.
          */
         val echoFrom = style.out[MixLane.ECHO]?.let { keys ->
+            val rise = keys.indexOfFirst { it.value > 0.0 }
+            if (rise > 0) keys[rise - 1].at else keys.firstOrNull()?.at ?: 0.0
+        }?.toFloat() ?: 1f
+
+        val reverb = style.reverbs
+        val reverbEndsAt = (style.reverbEndsAt ?: 1.0).toFloat()
+        val reverbTailMs = if (reverb) REVERB_TAIL_MS else 0f
+        val reverbFrom = style.out[MixLane.REVERB]?.let { keys ->
             val rise = keys.indexOfFirst { it.value > 0.0 }
             if (rise > 0) keys[rise - 1].at else keys.firstOrNull()?.at ?: 0.0
         }?.toFloat() ?: 1f
@@ -819,6 +829,7 @@ class CrossfadeController(
         AppSettings.smartMixPreview.value = null
         filters.open()
         filters.parkEchoes()
+        filters.parkReverbs()
         onBlendHeadroom(1f)
     }
 
@@ -1120,6 +1131,7 @@ class CrossfadeController(
             inDurationSec = nextDuration / 1000.0,
             earliestOutSec = currentSec + PLAN_LEAD_SEC,
             maxBars = AUTOMIX_MAX_BARS,
+            stylePreference = AppSettings.automixStylePreference.value,
         )
         val natural = MixPlanner.plan(input)
         val seam = seamReason(currentItem, nextItem, duration / 1000.0, natural.mixOutSec)
@@ -1439,6 +1451,8 @@ class CrossfadeController(
         lanes = style
         incomingStarted = true
         planInFlight = plan
+        pendingTakenMixDetail = if (smart && plan != null) formatTakenMixDetail(plan) else null
+        pendingTakenMixMediaId = if (smart && plan != null) into.getMediaItemAt(nextIndex).mediaId else null
         armDeadline = SystemClock.elapsedRealtime() + ARM_TIMEOUT_MS + rampSteps * beatMs
         handedOff = false
         outgoing = out
@@ -1758,6 +1772,10 @@ class CrossfadeController(
             (progress * axisMs / 1000.0) to (axisMs / 1000.0)
         } else null
         onHandoff(out, into)
+        if (pendingTakenMixDetail != null && pendingTakenMixMediaId != null) {
+            lastTakenMixDetail = pendingTakenMixDetail
+            lastTakenMixForMediaId = pendingTakenMixMediaId
+        }
         val swap = visualAudioSeconds ?: endOfItemSample?.first
         val end = visualEndSeconds ?: endOfItemSample?.second
         if (swap != null && end != null) AutoMixVisualFeed.swap(visualGeneration, swap, end)
@@ -1918,7 +1936,7 @@ class CrossfadeController(
         // fades the dry signal in the chain instead — see [rideLanes].
         out.volume = when {
             ranOn(out) -> 0f
-            lanes.echo -> 1f
+            lanes.echo || lanes.reverb -> 1f
             else -> lanes.gain(true, progress)
         }
         onBlendHeadroom(headroomFor(lanes.gain(false, outgoingAt), outgoingLevel(heard + outgoingLead, wallSpan)))
@@ -1958,7 +1976,9 @@ class CrossfadeController(
         // An echo out rings past the end of the blend, carried by the outgoing
         // player's own silenced audio, so that player is kept until its tail
         // has been heard out.
-        val tailDone = !lanes.echo || heard >= lanes.echoEndsAt + lanes.echoTailMs / wallSpan
+        val echoDone = !lanes.echo || heard >= lanes.echoEndsAt + lanes.echoTailMs / wallSpan
+        val reverbDone = !lanes.reverb || heard >= lanes.reverbEndsAt + lanes.reverbTailMs / wallSpan
+        val tailDone = echoDone && reverbDone
         val done = (progress >= 1f && tailDone) || settingSwitchedOff
         if (done) {
             // A blend cut short before its midpoint still ends on the incoming
@@ -2459,6 +2479,23 @@ class CrossfadeController(
 
     private var lastSmartPlan: TransitionPlan? = null
     private var lastSmartPlanStartMs = 0L
+    private var pendingTakenMixDetail: String? = null
+    private var pendingTakenMixMediaId: String? = null
+    private var lastTakenMixDetail: String? = null
+    private var lastTakenMixForMediaId: String? = null
+
+    private fun formatTakenMixDetail(plan: TransitionPlan): String {
+        val bars = plan.transitionBeats / 4
+        val length = if (bars > 0) "$bars bars" else "${"%.1f".format(Locale.ROOT, plan.fadeSeconds)} s"
+        val name = plan.mixStyleName.ifBlank { "mix" }
+        val rhythm = if (plan.outRhythm.isNotBlank() && plan.inRhythm.isNotBlank()) {
+            " · ${plan.outRhythm} → ${plan.inRhythm}"
+        } else {
+            ""
+        }
+        val why = plan.policyReasons.firstOrNull()?.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
+        return "$name ($length$rhythm$why)"
+    }
 
     /**
      * The detailed Automix line under the stream stats: both songs' analysis
@@ -2497,8 +2534,13 @@ class CrossfadeController(
                 else -> " · next at ${"%.3f".format(Locale.ROOT, rate)}×"
             }
             val name = plan.mixStyleName.ifBlank { "mix" }
+            val rhythm = if (plan.outRhythm.isNotBlank() && plan.inRhythm.isNotBlank()) {
+                " · ${plan.outRhythm} → ${plan.inRhythm}"
+            } else {
+                ""
+            }
             val why = plan.policyReasons.take(2).joinToString(": ").takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
-            return "Automix · $name $whenText · $length$stretch$why"
+            return "Automix · $name $whenText · $length$stretch$rhythm$why"
         }
         fun label(target: MediaItem?, outgoing: Boolean): String {
             if (target == null) return "none"
@@ -2511,11 +2553,18 @@ class CrossfadeController(
             val bpm = side?.bpm ?: analysis.bpm
             val confidence = side?.confidence ?: analysis.beatConfidence
             val key = analysis.key.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
+            val groove = RhythmClassifier.classify(analysis).family
+                .takeIf { it != RhythmFamily.UNKNOWN }?.let { " · ${it.label}" }.orEmpty()
             val grid = if (side != null) "model grid" else "dsp grid"
             val refining = if (state == TrackAnalysisState.REFINING) ", refining" else ""
-            return "analysed (${bpm.roundToInt()} BPM$key, $grid ${"%.2f".format(Locale.ROOT, confidence)}$refining)"
+            return "analysed (${bpm.roundToInt()} BPM$key$groove, $grid ${"%.2f".format(Locale.ROOT, confidence)}$refining)"
         }
-        return "Automix · this song: ${label(item, true)} · next: ${label(next, false)}"
+        val lastSuffix = if (lastTakenMixDetail != null && lastTakenMixForMediaId == item.mediaId) {
+            " · last: $lastTakenMixDetail"
+        } else {
+            ""
+        }
+        return "Automix · this song: ${label(item, true)} · next: ${label(next, false)}$lastSuffix"
     }
 
     // ---- Lifecycle of a transition -----------------------------------------
@@ -2582,11 +2631,14 @@ class CrossfadeController(
         // The echo's dry gain is what silenced the outgoing track, and parking
         // it restores full level: silence the player first so the audio its
         // sink writes before the stop below can never be heard.
-        if (handedOff && lanes.echo) outgoing?.volume = 0f
+        if (handedOff && (lanes.echo || lanes.reverb)) outgoing?.volume = 0f
         filters.open()
         filters.parkEchoes()
+        filters.parkReverbs()
         onBlendHeadroom(1f)
         lanes = Lanes()
+        pendingTakenMixDetail = null
+        pendingTakenMixMediaId = null
         incomingStarted = true
         nudgeUntil = 0L
 
@@ -2715,6 +2767,14 @@ class CrossfadeController(
                 filters.incomingEcho(delaySeconds, send, dry)
             }
         }
+
+        override fun outgoingReverb(send: Float, dry: Float) {
+            if (handedOff) {
+                filters.outgoingReverb(send, dry)
+            } else {
+                filters.incomingReverb(send, dry)
+            }
+        }
     }
 
     /**
@@ -2753,6 +2813,10 @@ class CrossfadeController(
         if (lanes.echo && x >= lanes.echoFrom) {
             tracks.outgoingEcho(lanes.echoSecondsF, lanes.value(true, MixLane.ECHO, x).coerceIn(0f, 1f), lanes.gain(true, x))
         }
+        if (lanes.reverb && x >= lanes.reverbFrom) {
+            val dry = if (lanes.echo && x >= lanes.echoFrom) 1f else lanes.gain(true, x)
+            tracks.outgoingReverb(lanes.value(true, MixLane.REVERB, x).coerceIn(0f, 1f), dry)
+        }
     }
 
     /**
@@ -2764,11 +2828,24 @@ class CrossfadeController(
      */
     private fun outgoingLevel(progress: Float, wallSpan: Float, style: Lanes = lanes): Float {
         val dry = style.gain(true, progress)
-        if (!style.echo) return dry
-        val send = style.value(true, MixLane.ECHO, progress.coerceIn(0f, 1f)).coerceIn(0f, 1f)
-        val sinceEcho = (progress - style.echoEndsAt) * wallSpan
-        val tail = if (sinceEcho > 0f) ECHO_LEVEL * ECHO_DECAY.pow(sinceEcho / (style.echoSecondsF * 1000f)) else 0f
-        return maxOf(dry, ECHO_LEVEL * send, tail)
+        var peak = dry
+        if (style.echo) {
+            val send = style.value(true, MixLane.ECHO, progress.coerceIn(0f, 1f)).coerceIn(0f, 1f)
+            val sinceEcho = (progress - style.echoEndsAt) * wallSpan
+            val tail = if (sinceEcho > 0f) ECHO_LEVEL * ECHO_DECAY.pow(sinceEcho / (style.echoSecondsF * 1000f)) else 0f
+            peak = maxOf(peak, ECHO_LEVEL * send, tail)
+        }
+        if (style.reverb) {
+            val send = style.value(true, MixLane.REVERB, progress.coerceIn(0f, 1f)).coerceIn(0f, 1f)
+            val sinceReverb = (progress - style.reverbEndsAt) * wallSpan
+            val tail = if (sinceReverb > 0f && REVERB_TAIL_MS > 0f) {
+                REVERB_LEVEL * REVERB_DECAY.pow(sinceReverb / REVERB_TAIL_MS)
+            } else {
+                0f
+            }
+            peak = maxOf(peak, REVERB_LEVEL * send, tail)
+        }
+        return peak
     }
 
     /**
@@ -3188,6 +3265,9 @@ class CrossfadeController(
          */
         const val ECHO_LEVEL = 0.5f
         const val ECHO_DECAY = 0.4f
+        const val REVERB_LEVEL = 0.65f
+        const val REVERB_TAIL_MS = 2200f
+        const val REVERB_DECAY = 0.05f
 
         /** Grace after the incoming track starts before its position is trusted for phase. */
         const val LOCK_START_MS = 300L

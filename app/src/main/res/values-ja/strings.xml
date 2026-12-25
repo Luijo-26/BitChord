@@ -1746,4 +1746,14 @@
     <string name="connect_footer">同じWi-FiまたはEthernetネットワーク、このスマートフォンのテザリング、USBテザリングで利用できます。ペア設定したPCは、再起動やIPアドレスの変更後も自動で再接続します。</string>
     <string name="connect_download_pc">PC版BitChordをダウンロード</string>
     <string name="connect_download_pc_subtitle">デスクトップアプリ（GitHubで無料）</string>
+    <string name="automix_mix_style">ミックススタイル</string>
+    <string name="automix_mix_style_subtitle">Automixのジャンル間トランジションの傾向を設定します</string>
+    <string name="automix_style_auto">自動</string>
+    <string name="automix_style_auto_subtitle">BPM、キー、ボーカル、リズムに合わせて自動調整します</string>
+    <string name="automix_style_smooth">スムーズ</string>
+    <string name="automix_style_smooth_subtitle">メロディックブリッジ、ブレイクダウン、柔らかなリバーブを優先</string>
+    <string name="automix_style_club">クラブDJ</string>
+    <string name="automix_style_club_subtitle">フィルタースウィープ、ビルドアップ、ドロップへの移行を優先</string>
+    <string name="automix_style_quick">クイックカット</string>
+    <string name="automix_style_quick_subtitle">素早い切り替え、テンションカット、短いエコーを優先</string>
 </resources>

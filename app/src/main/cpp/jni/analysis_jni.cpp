@@ -171,6 +171,10 @@ Java_com_music_bitchord_playback_smart_TrackFeatures_nativeAnalyze(
   AppendCuePoints(json, result.mix_in_candidates);
   json += ",\"mixOutCandidates\":";
   AppendCuePoints(json, result.mix_out_candidates);
+  json += ",\"rhythmProfile\":";
+  AppendDoubles(json, result.rhythm_profile);
+  json += ",\"lowRhythmProfile\":";
+  AppendDoubles(json, result.low_rhythm_profile);
   json += '}';
 
   return env->NewStringUTF(json.c_str());

@@ -1685,4 +1685,14 @@
     <string name="connect_footer">Hoạt động trên cùng mạng Wi-Fi hoặc Ethernet, qua điểm phát sóng của điện thoại này và chia sẻ kết nối qua USB. Máy tính đã ghép đôi sẽ tự kết nối lại, kể cả sau khi khởi động lại hoặc đổi địa chỉ IP.</string>
     <string name="connect_download_pc">Tải BitChord cho máy tính</string>
     <string name="connect_download_pc_subtitle">Ứng dụng máy tính, miễn phí trên GitHub</string>
+    <string name="automix_mix_style">Phong cách mix</string>
+    <string name="automix_mix_style_subtitle">Định hướng cách Automix xử lý chuyển tiếp giữa các thể loại</string>
+    <string name="automix_style_auto">Tự động</string>
+    <string name="automix_style_auto_subtitle">Tự động thích ứng theo BPM, tông nhạc, giọng hát và nhịp điệu</string>
+    <string name="automix_style_smooth">Mượt mà</string>
+    <string name="automix_style_smooth_subtitle">Ưu tiên đoạn nối giai điệu, breakdown và đuôi reverb êm</string>
+    <string name="automix_style_club">DJ câu lạc bộ</string>
+    <string name="automix_style_club_subtitle">Ưu tiên quét bộ lọc, buildup và thả drop trực tiếp</string>
+    <string name="automix_style_quick">Cắt nhanh</string>
+    <string name="automix_style_quick_subtitle">Ưu tiên chuyển nhanh, cắt dồn lực và echo ngắn gọn</string>
 </resources>

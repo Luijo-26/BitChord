@@ -137,4 +137,12 @@ if(BCHORD_BUILD_NATIVE_TESTS)
     target_include_directories(usb_stream_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/bitperfect)
     target_compile_options(usb_stream_test PRIVATE -std=c++17 -Wall -Wextra)
     add_test(NAME usb_stream_test COMMAND usb_stream_test)
+
+    add_executable(tempo_rhythm_test
+        tests/tempo_rhythm_test.cpp
+        ${BITCHORD_NATIVE_DIR}/analyzer/tempo_analysis.cpp
+    )
+    target_include_directories(tempo_rhythm_test PRIVATE ${BITCHORD_NATIVE_DIR})
+    target_compile_options(tempo_rhythm_test PRIVATE -std=c++17 -Wall -Wextra)
+    add_test(NAME tempo_rhythm_test COMMAND tempo_rhythm_test)
 endif()

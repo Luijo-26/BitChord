@@ -167,6 +167,7 @@ import com.music.bitchord.data.settings.BitPerfectMode
 import com.music.bitchord.playback.AudioOutputStatus
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput
 import com.music.bitchord.data.settings.AutomixPerformanceMode
+import com.music.bitchord.data.settings.AutomixStylePreference
 import com.music.bitchord.playback.smart.AutomixModels
 import com.music.bitchord.R
 import com.music.bitchord.data.sources.DeviceCodecs
@@ -247,6 +248,7 @@ fun SettingsScreen(
     val hapticFeedback by AppSettings.hapticFeedbackEnabled.collectAsStateWithLifecycle()
     val automixModels by AutomixModels.state.collectAsStateWithLifecycle()
     val automixPerformance by AppSettings.automixPerformanceMode.collectAsStateWithLifecycle()
+    val automixStyle by AppSettings.automixStylePreference.collectAsStateWithLifecycle()
     val automixSameAlbum by AppSettings.automixSameAlbum.collectAsStateWithLifecycle()
     val skipSilence by AppSettings.skipSilence.collectAsStateWithLifecycle()
     val smartTrackBuffering by AppSettings.smartTrackBuffering.collectAsStateWithLifecycle()
@@ -1031,6 +1033,18 @@ fun SettingsScreen(
                         subtitle = stringResource(R.string.automix_performance_subtitle),
                         value = automixPerformance.localizedLabel(),
                         onClick = { onOpenChoice(SettingsChoiceKind.AUTOMIX_PERFORMANCE) },
+                    )
+                }
+            }
+            val automixStyleTitle = stringResource(R.string.automix_mix_style)
+            row(automixStyleTitle, "automix", "dj", "crossover", "style") {
+                BypassedByBitPerfect(bitPerfectReady) {
+                    SettingsRow(
+                        icon = SfIcons.Tune,
+                        title = automixStyleTitle,
+                        subtitle = stringResource(R.string.automix_mix_style_subtitle),
+                        value = automixStyle.localizedLabel(),
+                        onClick = { onOpenChoice(SettingsChoiceKind.AUTOMIX_STYLE) },
                     )
                 }
             }
@@ -2660,6 +2674,16 @@ private fun AutomixPerformanceMode.localizedLabel(): String = stringResource(
     },
 )
 
+@Composable
+private fun AutomixStylePreference.localizedLabel(): String = stringResource(
+    when (this) {
+        AutomixStylePreference.AUTO -> R.string.automix_style_auto
+        AutomixStylePreference.SMOOTH -> R.string.automix_style_smooth
+        AutomixStylePreference.CLUB_DJ -> R.string.automix_style_club
+        AutomixStylePreference.QUICK_CUT -> R.string.automix_style_quick
+    },
+)
+
 /**
  * Hands the device's own effect panel this app's audio session.
  *
@@ -3448,6 +3472,7 @@ enum class SettingsChoiceKind(@param:StringRes val title: Int) {
     AUDIO_QUALITY_CELLULAR(R.string.on_mobile_data),
     DOWNLOAD_QUALITY(R.string.download_quality),
     AUTOMIX_PERFORMANCE(R.string.automix_performance),
+    AUTOMIX_STYLE(R.string.automix_mix_style),
     BIT_PERFECT(R.string.bit_perfect_output),
     FONT(R.string.font),
 }
@@ -3548,6 +3573,29 @@ fun SettingsChoicePage(
                     footer = stringResource(R.string.automix_performance_warning),
                 ) { mode ->
                     AppSettings.setAutomixPerformanceMode(mode)
+                    onChosen()
+                }
+            }
+
+            SettingsChoiceKind.AUTOMIX_STYLE -> {
+                val selected by AppSettings.automixStylePreference.collectAsStateWithLifecycle()
+                ChoiceGroup(
+                    options = AutomixStylePreference.entries,
+                    selected = selected,
+                    label = { it.localizedLabel() },
+                    detail = {
+                        stringResource(
+                            when (it) {
+                                AutomixStylePreference.AUTO -> R.string.automix_style_auto_subtitle
+                                AutomixStylePreference.SMOOTH -> R.string.automix_style_smooth_subtitle
+                                AutomixStylePreference.CLUB_DJ -> R.string.automix_style_club_subtitle
+                                AutomixStylePreference.QUICK_CUT -> R.string.automix_style_quick_subtitle
+                            },
+                        )
+                    },
+                    footer = stringResource(R.string.automix_mix_style_subtitle),
+                ) { style ->
+                    AppSettings.setAutomixStylePreference(style)
                     onChosen()
                 }
             }

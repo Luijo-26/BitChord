@@ -521,6 +521,64 @@ TempoResult AnalyzeTempo(
     result.downbeats.push_back(result.beats[beat]);
   }
 
+  // 16-step bar-aligned onset fingerprint (before shifting beats to window
+  // centres, so positions stay in envelope-frame space).
+  {
+    std::vector<double> full_profile(16, 0.0);
+    std::vector<double> low_profile(16, 0.0);
+    size_t bar_count = 0;
+    for (size_t bar = downbeat_offset; bar + 4 < result.beats.size() && bar_count < 64; bar += 4) {
+      bool valid_bar = true;
+      for (int q = 0; q < 4; ++q) {
+        if (result.beats[bar + q + 1] <= result.beats[bar + q]) {
+          valid_bar = false;
+          break;
+        }
+      }
+      if (!valid_bar) continue;
+      for (int q = 0; q < 4; ++q) {
+        const double t0 = result.beats[bar + q];
+        const double t1 = result.beats[bar + q + 1];
+        const double span = t1 - t0;
+        const double delta = span * 0.25 * 0.25 * frames_per_second;
+        for (int s = 0; s < 4; ++s) {
+          const int step = q * 4 + s;
+          const double pos = (t0 + span * (s * 0.25)) * frames_per_second;
+          const double full_peak = std::max({
+            SampleEnvelope(envelope, pos - delta),
+            SampleEnvelope(envelope, pos),
+            SampleEnvelope(envelope, pos + delta),
+          });
+          const double low_peak = std::max({
+            SampleEnvelope(envelopes.low, pos - delta),
+            SampleEnvelope(envelopes.low, pos),
+            SampleEnvelope(envelopes.low, pos + delta),
+          });
+          full_profile[step] += full_peak;
+          low_profile[step] += low_peak;
+        }
+      }
+      ++bar_count;
+    }
+    if (bar_count >= 2) {
+      const double inv_bars = 1.0 / static_cast<double>(bar_count);
+      for (int i = 0; i < 16; ++i) {
+        full_profile[i] *= inv_bars;
+        low_profile[i] *= inv_bars;
+      }
+      const double full_max = *std::max_element(full_profile.begin(), full_profile.end());
+      if (full_max > 1e-9) {
+        for (double& v : full_profile) v = Clamp(v / full_max, 0.0, 1.0);
+      }
+      const double low_max = *std::max_element(low_profile.begin(), low_profile.end());
+      if (low_max > 1e-9) {
+        for (double& v : low_profile) v = Clamp(v / low_max, 0.0, 1.0);
+      }
+      result.rhythm_profile = std::move(full_profile);
+      result.low_rhythm_profile = std::move(low_profile);
+    }
+  }
+
   // Everything above works in envelope-frame space, where frame f is indexed by
   // its first sample. The flux it carries belongs to the whole 46 ms window,
   // though, so an onset detected in frame f actually happened around the

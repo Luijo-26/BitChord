@@ -66,6 +66,10 @@ data class TransitionPlan(
     val mixStyleName: String = "",
     /** Where in the blend (0..1) the incoming song starts playing. */
     val inStartFraction: Double = 0.0,
+    /** Detected groove family label for the outgoing track; empty when unknown. */
+    val outRhythm: String = "",
+    /** Detected groove family label for the incoming track; empty when unknown. */
+    val inRhythm: String = "",
 ) {
     val fadeMs: Long get() = (fadeSeconds * 1000).roundToLong()
 }

@@ -2674,6 +2674,17 @@ class PlaybackService : MediaLibraryService() {
                     transitionFilterA.parkEcho()
                     transitionFilterB.parkEcho()
                 }
+
+                override fun incomingReverb(send: Float, dry: Float) =
+                    activeFilter.setReverb(send, dry)
+
+                override fun outgoingReverb(send: Float, dry: Float) =
+                    spareFilter.setReverb(send, dry)
+
+                override fun parkReverbs() {
+                    transitionFilterA.parkReverb()
+                    transitionFilterB.parkReverb()
+                }
             },
             analysisRunningFor = { item -> trackAnalyzer.isAnalysing(item.mediaId) },
             // The standby is still the spare when this runs — it only becomes

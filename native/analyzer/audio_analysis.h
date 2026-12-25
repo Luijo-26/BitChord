@@ -69,6 +69,8 @@ struct TempoResult {
   double confidence = 0;
   std::vector<double> beats;
   std::vector<double> downbeats;
+  std::vector<double> rhythm_profile;
+  std::vector<double> low_rhythm_profile;
 };
 
 struct MixCuePoint {
@@ -116,6 +118,8 @@ struct AnalysisResult {
   std::vector<MixCuePoint> mix_in_candidates;
   std::vector<MixCuePoint> mix_out_candidates;
   double vocal_probability = 0;
+  std::vector<double> rhythm_profile;
+  std::vector<double> low_rhythm_profile;
 };
 
 /**

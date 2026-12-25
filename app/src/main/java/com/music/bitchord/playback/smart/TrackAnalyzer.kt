@@ -734,6 +734,8 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
             mixInCandidates = entry?.mixInCandidates.orEmpty(),
             headBeats = grid?.let { BeatSide(it.beats, it.downbeats, it.bpm, it.beatConfidence) },
             levelWindows = listOfNotNull(head.levelWindow),
+            rhythmProfile = entry?.rhythmProfile.orEmpty(),
+            lowRhythmProfile = entry?.lowRhythmProfile.orEmpty(),
         )
     }
 
@@ -1165,6 +1167,8 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
                 tailBeats = tailSide,
                 vocalWindows = regions.mapNotNull { it.vocalWindow },
                 levelWindows = regions.mapNotNull { it.levelWindow },
+                rhythmProfile = features.rhythmProfile,
+                lowRhythmProfile = features.lowRhythmProfile,
             ),
         )
     }

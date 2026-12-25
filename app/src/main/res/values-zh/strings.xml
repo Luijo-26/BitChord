@@ -1745,4 +1745,14 @@
     <string name="connect_footer">适用于同一 Wi-Fi 或以太网、本手机的热点以及 USB 网络共享。已配对的电脑会自动重新连接，即使重启或 IP 地址变更后也一样。</string>
     <string name="connect_download_pc">下载电脑版 BitChord</string>
     <string name="connect_download_pc_subtitle">桌面应用，在 GitHub 上免费获取</string>
+    <string name="automix_mix_style">混音风格</string>
+    <string name="automix_mix_style_subtitle">引导 Automix 如何处理跨流派过渡</string>
+    <string name="automix_style_auto">自动</string>
+    <string name="automix_style_auto_subtitle">根据 BPM、调性、人声和节奏自动适配</string>
+    <string name="automix_style_smooth">平滑</string>
+    <string name="automix_style_smooth_subtitle">偏好旋律桥段、过渡段和柔和混响尾音</string>
+    <string name="automix_style_club">俱乐部 DJ</string>
+    <string name="automix_style_club_subtitle">偏好滤波扫频、铺垫和直接 Drop 衔接</string>
+    <string name="automix_style_quick">快速切歌</string>
+    <string name="automix_style_quick_subtitle">偏好快速切换、张力切歌和短回声收尾</string>
 </resources>
