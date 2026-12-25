@@ -34,6 +34,7 @@
 #include "audio_analysis.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <complex>
 #include <numeric>
@@ -102,6 +103,10 @@ struct OnsetEnvelopes {
   // deciding *which* beat is beat one is a different question from deciding
   // where the beats are, and the two want different evidence.
   std::vector<double> low;
+  // Linearly peak-normalized envelopes for the 16-step groove fingerprint so
+  // quiet hi-hats are not sqrt-boosted to snare level.
+  std::vector<double> groove_low;
+  std::vector<double> groove_mid;
 };
 
 // Normalizes an onset envelope in place: subtract a local mean to suppress
@@ -124,6 +129,28 @@ void NormalizeEnvelope(std::vector<double>& envelope, double frames_per_second) 
   const double peak = *std::max_element(envelope.begin(), envelope.end());
   if (peak > 0) {
     for (double& value : envelope) value = std::sqrt(value / peak);
+  }
+}
+
+// Same local-mean suppression as NormalizeEnvelope, but with linear peak
+// normalization (no sqrt expansion) for groove classification.
+void NormalizeGrooveEnvelope(std::vector<double>& envelope, double frames_per_second) {
+  if (envelope.empty()) return;
+  const size_t radius = std::max<size_t>(2, static_cast<size_t>(frames_per_second * 0.35));
+  std::vector<double> prefix(envelope.size() + 1, 0);
+  for (size_t index = 0; index < envelope.size(); ++index) {
+    prefix[index + 1] = prefix[index] + envelope[index];
+  }
+  for (size_t index = 0; index < envelope.size(); ++index) {
+    const size_t left = index > radius ? index - radius : 0;
+    const size_t right = std::min(envelope.size(), index + radius + 1);
+    const double local_mean = (prefix[right] - prefix[left]) / std::max<size_t>(1, right - left);
+    envelope[index] = std::max(0.0, envelope[index] - local_mean * 1.08);
+  }
+
+  const double peak = *std::max_element(envelope.begin(), envelope.end());
+  if (peak > 0) {
+    for (double& value : envelope) value /= peak;
   }
 }
 
@@ -152,8 +179,18 @@ OnsetEnvelopes OnsetEnvelope(
     frame_size / 2,
     std::max<size_t>(2, static_cast<size_t>(kLowBandHz * frame_size / sample_rate))
   );
+  const size_t mid_low_bin = std::max(
+    low_band_bins,
+    static_cast<size_t>(220.0 * frame_size / sample_rate)
+  );
+  const size_t mid_high_bin = std::min<size_t>(
+    frame_size / 2,
+    std::max(mid_low_bin + 1, static_cast<size_t>(2600.0 * frame_size / sample_rate))
+  );
   result.full.assign(frame_count, 0);
   result.low.assign(frame_count, 0);
+  result.groove_low.assign(frame_count, 0);
+  result.groove_mid.assign(frame_count, 0);
   std::vector<double> previous(frame_size / 2, 0);
   std::vector<std::complex<double>> spectrum(frame_size);
   // The Hann shape depends on the fixed FFT size, not on the frame. Reuse it
@@ -172,20 +209,26 @@ OnsetEnvelopes OnsetEnvelope(
 
     double flux = 0;
     double low_flux = 0;
+    double mid_flux = 0;
     for (size_t bin = 1; bin < frame_size / 2; ++bin) {
       const double magnitude = std::log1p(std::abs(spectrum[bin]));
       const double rise = std::max(0.0, magnitude - previous[bin]);
       flux += rise;
       if (bin < low_band_bins) low_flux += rise;
+      if (bin >= mid_low_bin && bin < mid_high_bin) mid_flux += rise;
       previous[bin] = magnitude;
     }
     result.full[frame] = flux;
     result.low[frame] = low_flux;
+    result.groove_low[frame] = low_flux;
+    result.groove_mid[frame] = mid_flux;
   }
 
   const double frames_per_second = sample_rate / hop_size;
   NormalizeEnvelope(result.full, frames_per_second);
   NormalizeEnvelope(result.low, frames_per_second);
+  NormalizeGrooveEnvelope(result.groove_low, frames_per_second);
+  NormalizeGrooveEnvelope(result.groove_mid, frames_per_second);
   return result;
 }
 
@@ -519,6 +562,100 @@ TempoResult AnalyzeTempo(
   }
   for (size_t beat = downbeat_offset; beat < result.beats.size(); beat += 4) {
     result.downbeats.push_back(result.beats[beat]);
+  }
+
+  // Fold up to 64 valid 4-beat bars onto a 16-step grid while downbeats are
+  // still in envelope-frame space (before frame_centre_seconds is added).
+  if (result.downbeats.size() >= 2 && result.beat_interval > 0) {
+    const double expected_bar = 4.0 * result.beat_interval;
+    std::array<double, 16> low_steps{};
+    std::array<double, 16> mid_steps{};
+    int bar_count = 0;
+    for (size_t i = 0; i + 1 < result.downbeats.size() && bar_count < 64; ++i) {
+      const double bar_start = result.downbeats[i];
+      const double bar_sec = result.downbeats[i + 1] - bar_start;
+      if (bar_sec < expected_bar * 0.85 || bar_sec > expected_bar * 1.15) continue;
+      const double half_win_sec = std::min(0.025, bar_sec / 56.0);
+      const double half_win_frames = half_win_sec * frames_per_second;
+      for (int s = 0; s < 16; ++s) {
+        const double center = (bar_start + bar_sec * (s / 16.0)) * frames_per_second;
+        const int lo = std::max(0, static_cast<int>(std::floor(center - half_win_frames)));
+        const int hi = std::min(static_cast<int>(envelope.size()) - 1,
+                                static_cast<int>(std::ceil(center + half_win_frames)));
+        double lv = 0.0;
+        double mv = 0.0;
+        for (int f = lo; f <= hi; ++f) {
+          lv = std::max(lv, envelopes.groove_low[f]);
+          mv = std::max(mv, envelopes.groove_mid[f]);
+        }
+        low_steps[s] += lv;
+        mid_steps[s] += mv;
+      }
+      ++bar_count;
+    }
+    if (bar_count >= 4) {
+      const double inv = 1.0 / bar_count;
+      for (int s = 0; s < 16; ++s) {
+        low_steps[s] *= inv;
+        mid_steps[s] *= inv;
+      }
+      const std::array<double, 4> q = {low_steps[0], low_steps[4], low_steps[8], low_steps[12]};
+      const double q_min = *std::min_element(q.begin(), q.end());
+      const double q_max = *std::max_element(q.begin(), q.end());
+      const double q_mean = (q[0] + q[1] + q[2] + q[3]) / 4.0;
+      const double off16_low = (low_steps[1] + low_steps[3] + low_steps[5] + low_steps[7] +
+                                low_steps[9] + low_steps[11] + low_steps[13] + low_steps[15]) / 8.0;
+      const double evenness = q_max > 1e-6 ? q_min / q_max : 0.0;
+      const double onbeat_dom = q_mean / (q_mean + off16_low + 1e-6);
+      result.pulse_regularity = Clamp(evenness * onbeat_dom * 1.25, 0.0, 1.0);
+
+      const auto dembow_phase = [](double t16, double t8, double other_off8, double backbeat, double anchor) {
+        const double sync = 0.5 * (t16 + t8);
+        if (t16 <= 0.04 || sync <= 0.05) return 0.0;
+        const double excess_bb = std::max(0.0, backbeat - anchor);
+        const double ratio = sync / (sync + excess_bb * 0.8 + other_off8 * 0.25 + 1e-6);
+        const double t16_presence = std::min(1.0, t16 / (t16 + other_off8 * 0.35 + 0.08));
+        return Clamp(ratio * t16_presence * 1.15, 0.0, 1.0);
+      };
+      const double t16_a = (mid_steps[3] + mid_steps[11]) / 2.0;
+      const double t8_a = (mid_steps[6] + mid_steps[14]) / 2.0;
+      const double other_a = (mid_steps[2] + mid_steps[10]) / 2.0;
+      const double anchor_a = (mid_steps[0] + mid_steps[8]) / 2.0;
+      const double bb_a = (mid_steps[4] + mid_steps[12]) / 2.0;
+      const double t16_b = (mid_steps[7] + mid_steps[15]) / 2.0;
+      const double t8_b = (mid_steps[2] + mid_steps[10]) / 2.0;
+      const double other_b = (mid_steps[6] + mid_steps[14]) / 2.0;
+      const double anchor_b = (mid_steps[4] + mid_steps[12]) / 2.0;
+      const double bb_b = (mid_steps[0] + mid_steps[8]) / 2.0;
+      const double sync_a = 0.5 * (t16_a + t8_a);
+      const double sync_b = 0.5 * (t16_b + t8_b);
+      result.dembow_syncopation = std::max(
+        dembow_phase(t16_a, t8_a, other_a, bb_a, anchor_a),
+        dembow_phase(t16_b, t8_b, other_b, bb_b, anchor_b)
+      );
+
+      const double min_q_mid = std::min({mid_steps[0], mid_steps[4], mid_steps[8], mid_steps[12]});
+      const double max_q_mid = std::max({mid_steps[0], mid_steps[4], mid_steps[8], mid_steps[12]});
+      const double straight_even = std::max(0.0, (mid_steps[4] + mid_steps[12]) / 2.0 - min_q_mid);
+      const double straight_odd = std::max(0.0, (mid_steps[0] + mid_steps[8]) / 2.0 - min_q_mid);
+      const double peak_quarter = std::max(0.0, max_q_mid - min_q_mid) * 0.75;
+      const double bb = std::max({straight_even, straight_odd, peak_quarter});
+      const double max_sync = std::max(sync_a, sync_b);
+      result.backbeat_strength = bb > 0.05
+        ? Clamp(bb / (bb + max_sync + 1e-6), 0.0, 1.0)
+        : 0.0;
+
+      const double off_low = (low_steps[2] + low_steps[6] + low_steps[10] + low_steps[14]) / 4.0;
+      const double tumbao_low = std::max(
+        (low_steps[6] + low_steps[14]) / 2.0,
+        (low_steps[2] + low_steps[10]) / 2.0
+      );
+      const double on_low = q_mean;
+      const double peak_off = std::max(off_low, tumbao_low * 0.85);
+      result.offbeat_bass_ratio = peak_off > 0.04
+        ? Clamp(peak_off / (peak_off + on_low + 1e-6), 0.0, 1.0)
+        : 0.0;
+    }
   }
 
   // Everything above works in envelope-frame space, where frame f is indexed by

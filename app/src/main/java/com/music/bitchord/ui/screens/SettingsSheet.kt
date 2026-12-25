@@ -3590,6 +3590,8 @@ fun SettingsChoicePage(
                                 MixStyleId.BREAKDOWN_HANDOFF -> "Crossover · stems breakdown + reverb wash"
                                 MixStyleId.VOCAL_BRIDGE -> "Crossover · vocal swap + reverb/echo"
                                 MixStyleId.TENSION_CUT -> "Crossover · quick HPF tension cut + echo/reverb"
+                                MixStyleId.LOOP_BRIDGE -> "Crossover · tempo-ramp instrumental loop bridge"
+                                MixStyleId.SAMPLE_BUILDUP_DROP -> "Crossover · 4→2→1→½ beat sample roll + drop"
                                 else -> {
                                     val style = MixStyles[id]
                                     val mode = when {

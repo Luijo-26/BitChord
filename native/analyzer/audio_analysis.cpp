@@ -603,6 +603,10 @@ AnalysisResult AnalyzeAudio(
   result.beat_confidence = tempo.confidence;
   result.beats = tempo.beats;
   result.downbeats = tempo.downbeats;
+  result.pulse_regularity = tempo.pulse_regularity;
+  result.dembow_syncopation = tempo.dembow_syncopation;
+  result.backbeat_strength = tempo.backbeat_strength;
+  result.offbeat_bass_ratio = tempo.offbeat_bass_ratio;
 
   // This level estimate is RMS dBFS minus the conventional 0.691 offset. It is
   // intentionally not advertised as a gated, K-weighted loudness measurement;

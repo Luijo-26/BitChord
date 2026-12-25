@@ -39,6 +39,8 @@ enum class MixStyleId(val id: String) {
     BREAKDOWN_HANDOFF("breakdown-handoff"),
     VOCAL_BRIDGE("vocal-bridge"),
     TENSION_CUT("tension-cut"),
+    LOOP_BRIDGE("loop-bridge"),
+    SAMPLE_BUILDUP_DROP("sample-buildup-drop"),
     ;
 
     companion object {
@@ -120,6 +122,10 @@ data class MixStyle(
 
     /** True when either side modulates stem levels. */
     val usesStems: Boolean get() = STEM_LANES.any { it in out || it in into }
+
+    /** True when the style is rendered by the native Signalsmith Stretch loop engine when available. */
+    val usesLoopRenderer: Boolean
+        get() = id == MixStyleId.LOOP_BRIDGE || id == MixStyleId.SAMPLE_BUILDUP_DROP
 
     /** Where the outgoing echo send closes again, after which only its repeats ring; null without an echo. */
     val echoEndsAt: Double? get() = out[MixLane.ECHO]?.lastOrNull()?.at
@@ -359,6 +365,41 @@ object MixStyles {
             into = mapOf(
                 MixLane.GAIN to listOf(k(0.0, 0.0), k(0.5, 0.0), k(0.58, 1.0, MixEase.SIN)),
                 MixLane.LOW to listOf(k(0.0, SOFT_KILL), k(0.5, SOFT_KILL), k(0.6, 0.0)),
+            ),
+        ),
+        // Crossover (native Signalsmith loop engine): instrumental loop bridge
+        // ramping tempo beat-by-beat; lane keyframes serve as fallback when
+        // the native loop renderer is unavailable for the current output.
+        MixStyle(
+            id = MixStyleId.LOOP_BRIDGE, name = "loop bridge", beatMatched = false, onGrid = true,
+            bars = 8, minBars = 2, seconds = null, inStartsAt = 0.0, bassSwapAt = 0.5,
+            out = mapOf(
+                MixLane.GAIN to listOf(k(0.0, 1.0), k(0.55, 0.85), k(0.95, 0.0, MixEase.COS)),
+                MixLane.LOW to listOf(k(0.0, 0.0), k(0.4, 0.0), k(0.6, KILL)),
+                MixLane.HP to listOf(k(0.0, OPEN_LOW), k(0.55, 160.0), k(0.95, 1200.0, MixEase.IN)),
+            ),
+            into = mapOf(
+                MixLane.GAIN to listOf(k(0.0, 0.0), k(0.45, 0.85, MixEase.SIN), k(0.85, 1.0)),
+                MixLane.LOW to listOf(k(0.0, KILL), k(0.4, KILL), k(0.6, 0.0)),
+            ),
+        ),
+        // Crossover (native Signalsmith loop engine): 4->2->1->1/2 beat sample
+        // build-up roll with HPF sweep and crisp pre-drop breath, dropping
+        // straight onto the next song; lane keyframes act as fallback.
+        MixStyle(
+            id = MixStyleId.SAMPLE_BUILDUP_DROP, name = "sample buildup drop", beatMatched = false, onGrid = true,
+            bars = 4, minBars = 2, seconds = null, inStartsAt = 0.75, bassSwapAt = 0.75,
+            echoDivision = 0.75,
+            out = mapOf(
+                MixLane.GAIN to listOf(k(0.0, 1.0), k(0.68, 0.92), k(0.75, 0.0, MixEase.IN)),
+                MixLane.LOW to listOf(k(0.0, 0.0), k(0.25, 0.0), k(0.72, KILL)),
+                MixLane.HP to listOf(k(0.0, OPEN_LOW), k(0.35, 320.0), k(0.72, 1600.0, MixEase.IN)),
+                MixLane.ECHO to listOf(k(0.0, 0.0), k(0.5, 0.0), k(0.72, 0.8), k(0.82, 0.0)),
+                MixLane.REVERB to listOf(k(0.0, 0.0), k(0.45, 0.0), k(0.72, 0.55), k(0.95, 0.0)),
+            ),
+            into = mapOf(
+                MixLane.GAIN to listOf(k(0.0, 0.0), k(0.74, 0.0), k(0.78, 1.0, MixEase.SIN)),
+                MixLane.LOW to listOf(k(0.0, SOFT_KILL), k(0.74, SOFT_KILL), k(0.78, 0.0)),
             ),
         ),
     ).associateBy { it.id }

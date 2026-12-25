@@ -154,6 +154,10 @@ Java_com_music_bitchord_playback_smart_TrackFeatures_nativeAnalyze(
   AppendField(json, "mixInTime", result.mix_in_time);
   AppendField(json, "mixOutTime", result.mix_out_time);
   AppendField(json, "vocalProbability", result.vocal_probability);
+  AppendField(json, "pulseRegularity", result.pulse_regularity);
+  AppendField(json, "dembowSyncopation", result.dembow_syncopation);
+  AppendField(json, "backbeatStrength", result.backbeat_strength);
+  AppendField(json, "offbeatBassRatio", result.offbeat_bass_ratio);
 
   json += ",\"key\":";
   AppendString(json, result.key);

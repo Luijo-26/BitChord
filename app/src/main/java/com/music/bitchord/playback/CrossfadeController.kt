@@ -19,6 +19,12 @@ import com.music.bitchord.data.settings.SmartAnalysis
 import com.music.bitchord.data.settings.TrackAnalysisState
 import com.music.bitchord.data.settings.TransitionWindow
 import com.music.bitchord.data.model.QueueEntryIdentity
+import com.music.bitchord.data.lyrics.LyricLine
+import com.music.bitchord.playback.loopmix.LoopMixPort
+import com.music.bitchord.playback.loopmix.LoopMixRenderer
+import com.music.bitchord.playback.loopmix.LoopMixSession
+import com.music.bitchord.playback.loopmix.LoopRegion
+import com.music.bitchord.playback.smart.LoopMix
 import com.music.bitchord.playback.smart.MixLane
 import com.music.bitchord.playback.smart.MixPlanInput
 import com.music.bitchord.playback.smart.MixPlanner
@@ -233,6 +239,16 @@ class CrossfadeController(
     ) -> Unit = { _, _, _, _, _, _, _, _ -> },
     /** Releases Automix transition stem state once a transition ends or bails. */
     private val onReleaseTransitionStems: () -> Unit = {},
+    /** A player's [LoopMixPort], read through its sink's role; null where there is none. */
+    private val loopPortOf: (ExoPlayer) -> LoopMixPort? = { null },
+    /** Decodes a stereo region for a loop mix deck off the analysed copy; blocking. */
+    private val loopRegion: (MediaItem, Long, Double, Double, Int) -> LoopRegion? = { _, _, _, _, _ -> null },
+    /** Fetches synced lyric lines for loop vocal checks; null when unavailable. */
+    private val syncedLines: suspend (MediaItem, Long) -> List<LyricLine>? = { _, _ -> null },
+    /** Loudness normalization gain multiplier for matching loop mix decks. */
+    private val loudnessGain: (String) -> Float = { 1f },
+    /** Announces a loop wrap or ramp re-anchor on the session player. */
+    private val onMixPositionJump: (wrapped: Boolean) -> Unit = {},
 ) {
 
     private enum class Phase {
@@ -248,6 +264,12 @@ class CrossfadeController(
 
         /** Incoming track rising on one player, outgoing falling on the other. */
         FADING,
+
+        /** Building native Signalsmith Stretch decks and waiting for splice takeover. */
+        LOOP_ARMING,
+
+        /** Native Signalsmith Stretch loop bridge or sample build-up roll is playing. */
+        LOOP_RUNNING,
 
         /**
          * The sleep timer is due at this track's end: the outgoing track is
@@ -805,7 +827,7 @@ class CrossfadeController(
     private fun ranOutBeforeHandoff() {
         if (handedOff) return
         when (phase) {
-            Phase.ARMING -> bail()
+            Phase.ARMING, Phase.LOOP_ARMING, Phase.LOOP_RUNNING -> bail()
             Phase.FADING -> {
                 val out = outgoing ?: return bail()
                 val into = incoming ?: return bail()
@@ -841,7 +863,8 @@ class CrossfadeController(
                 delay(
                     when (phase) {
                         Phase.IDLE -> IDLE_STEP_MS
-                        Phase.ARMING -> ARM_STEP_MS
+                        Phase.ARMING, Phase.LOOP_ARMING -> ARM_STEP_MS
+                        Phase.LOOP_RUNNING -> LOOP_STEP_MS
                         Phase.FADING -> FADE_STEP_MS
                         Phase.SLEEP_FADE -> FADE_STEP_MS
                         Phase.BAILING -> BAIL_STEP_MS
@@ -855,6 +878,16 @@ class CrossfadeController(
         clearAutoMixVisual()
         tickerJob?.cancel()
         tickerJob = null
+        loopBuildJob?.cancel()
+        loopBuildJob = null
+        loopAlignJob?.cancel()
+        loopAlignJob = null
+        loopSession?.let {
+            it.outPort.disarm()
+            it.inPort.disarm()
+            it.renderer.close()
+        }
+        loopSession = null
         endEase(clickless = false)
         releaseHold()
         listeningTo?.removeListener(listener)
@@ -866,6 +899,8 @@ class CrossfadeController(
         AppSettings.smartMixPreview.value = null
         filters.open()
         filters.parkEchoes()
+        filters.parkReverbs()
+        releasePreparedStemsIfNeeded()
         onBlendHeadroom(1f)
     }
 
@@ -924,6 +959,8 @@ class CrossfadeController(
         when (phase) {
             Phase.IDLE -> considerAutoTransition()
             Phase.ARMING -> driveArming()
+            Phase.LOOP_ARMING -> driveLoopArming()
+            Phase.LOOP_RUNNING -> driveLoopMix()
             Phase.FADING -> driveFade()
             Phase.SLEEP_FADE -> driveSleepFade()
             Phase.BAILING -> driveBail()
@@ -1164,6 +1201,12 @@ class CrossfadeController(
 
         val currentSec = player.currentPosition / 1000.0
         val (stemsReady, vocalsStemReady) = stemsCapability()
+        val forcedStyle = AppSettings.automixForcedStyle.value
+        val loopPairKey = "${currentItem.mediaId}->${nextItem.mediaId}"
+        val loopCandidates = refreshLoopCandidates(
+            player, currentItem, nextItem, currentAnalysis, nextAnalysis,
+            duration, nextDuration, analysisState, forcedStyle,
+        )
         val input = MixPlanInput(
             out = currentAnalysis,
             into = nextAnalysis,
@@ -1175,7 +1218,9 @@ class CrossfadeController(
             maxBars = AUTOMIX_MAX_BARS,
             stemsReady = stemsReady,
             vocalsStemReady = vocalsStemReady,
-            forcedStyle = AppSettings.automixForcedStyle.value,
+            forcedStyle = forcedStyle,
+            loopBridgeReady = loopCandidates.bridge != null,
+            sampleBuildupReady = loopCandidates.buildup != null,
         )
         val natural = MixPlanner.plan(input)
         val seam = seamReason(currentItem, nextItem, duration / 1000.0, natural.mixOutSec)
@@ -1200,6 +1245,28 @@ class CrossfadeController(
         lastSmartPlan = plan
         lastSmartPlanStartMs = (plan.transitionStart * 1000).roundToLong()
         publishMixPreview(currentItem, nextItem, duration, nextDuration, currentAnalysis, nextAnalysis, analysisState, plan, advanced)
+
+        if (seam == null && mix.style.usesLoopRenderer && loopFailedKey != loopPairKey) {
+            val loop = when (mix.style.id) {
+                MixStyleId.LOOP_BRIDGE -> loopCandidates.bridge
+                MixStyleId.SAMPLE_BUILDUP_DROP -> loopCandidates.buildup
+                else -> null
+            }
+            if (loop != null && nextStreamReady(nextItem)) {
+                val loopStartMs = (loop.out.loopStart * 1000).roundToLong()
+                AppSettings.smartTransitionWindow.value = TransitionWindow(
+                    start = (loopStartMs.toFloat() / duration).coerceIn(0f, 1f),
+                    end = 1f,
+                )
+                if (markerOnly) return
+                plannedTransition = currentItem.mediaId to loopStartMs
+                holdAhead(player, duration)
+                if (loopStartMs - player.currentPosition > LOOP_ARM_LEAD_MS) return
+                releasePreparedStemsIfNeeded()
+                beginLoop(player, loop, currentItem, nextItem, duration, nextDuration)
+                return
+            }
+        }
 
         // Gated on *both* tracks being measured, not on the plan alone. Until
         // then the planner is still sizing the overlap from a fallback that
@@ -2533,6 +2600,457 @@ class CrossfadeController(
     }
 
 
+    // ---- The loop mix (LOOP_BRIDGE & SAMPLE_BUILDUP_DROP) -------------------
+    //
+    // Native Signalsmith Stretch decks rendered inside the outgoing player's
+    // audio sink so the splice is sample-exact and the decks never drift apart.
+
+    private data class LoopCandidates(val bridge: LoopMix.Plan? = null, val buildup: LoopMix.Plan? = null)
+
+    private var loopSession: LoopMixSession? = null
+    private var loopBuildJob: Job? = null
+    private var loopAlignJob: Job? = null
+    private var loopPlanKey: String? = null
+    private var loopCandidatesCache = LoopCandidates()
+    private var loopFailedKey: String? = null
+    private var loopRefusal: String? = null
+    private var lastLoopVerdict = ""
+    private var loopIncomingStarted = false
+    private var lastLoopPositionMs = -1L
+    private var lastLoopAnnounceAt = 0L
+    private var lastLoopBeat = -1
+
+    private class LyricSpans(val spans: List<LoopMix.Span>?)
+
+    private val lyricSpans = java.util.concurrent.ConcurrentHashMap<String, LyricSpans>()
+    private val lyricsAsked = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    private fun askLyrics(item: MediaItem, durationMs: Long) {
+        val id = item.mediaId
+        if (!lyricsAsked.add(id)) return
+        scope.launch(Dispatchers.IO) {
+            val lines = runCatching { syncedLines(item, durationMs) }.getOrNull()
+            val spans = lines?.takeIf { found -> found.count { it.timeMs > 0 } >= 4 }?.let { found ->
+                LoopMix.sungSpans(
+                    found.map { line ->
+                        val end = line.sungUntilMs ?: line.words.lastOrNull()?.endMs
+                        LoopMix.Line(line.timeMs, end, blank = line.isGap || line.text.isBlank())
+                    },
+                )
+            }
+            lyricSpans[id] = LyricSpans(spans)
+        }
+    }
+
+    private fun loopRefusalFor(player: ExoPlayer, current: MediaItem, next: MediaItem, state: SmartAnalysis): String? = when {
+        AppSettings.karaokeEnabled.value -> "karaoke is active"
+        !LoopMixRenderer.available -> "no renderer"
+        AppSettings.playbackSpeed.value != 1f -> "playback speed is not 1x"
+        player.skipSilenceEnabled -> "skip silence is on"
+        SleepTimer.afterTrack.value -> "sleep timer"
+        state.current != TrackAnalysisState.ANALYSED || state.next != TrackAnalysisState.ANALYSED -> "waiting on analysis"
+        isSourceBacked(current) || isSourceBacked(next) -> "analysed off another recording"
+        loopPortOf(player)?.supportsLoopMix != true -> "this output can't take it"
+        loopPortOf(standby()) == null -> "no standby sink"
+        else -> null
+    }
+
+    private fun isSourceBacked(item: MediaItem): Boolean {
+        val uri = item.localConfiguration?.uri ?: return true
+        return uri.getQueryParameter("v") == null && uri.authority == "source"
+    }
+
+    private fun refreshLoopCandidates(
+        player: ExoPlayer,
+        current: MediaItem,
+        next: MediaItem,
+        currentAnalysis: TrackAnalysis,
+        nextAnalysis: TrackAnalysis,
+        durationMs: Long,
+        nextDurationMs: Long,
+        state: SmartAnalysis,
+        forcedStyle: MixStyleId?,
+    ): LoopCandidates {
+        val pair = "${current.mediaId}->${next.mediaId}"
+        if (loopFailedKey == pair) return LoopCandidates()
+        loopRefusalFor(player, current, next, state)?.let { why ->
+            noteLoopVerdict(pair, null, why)
+            return LoopCandidates()
+        }
+        askLyrics(current, durationMs)
+        askLyrics(next, nextDurationMs)
+        val outLyrics = lyricSpans[current.mediaId]
+        val inLyrics = lyricSpans[next.mediaId]
+        if (outLyrics == null || inLyrics == null) {
+            noteLoopVerdict(pair, null, "waiting on lyrics")
+            return LoopCandidates()
+        }
+        val key = "$pair|${forcedStyle?.id.orEmpty()}|${System.identityHashCode(currentAnalysis)}|${System.identityHashCode(nextAnalysis)}"
+        val cached = loopCandidatesCache
+        val earliestLoop = listOfNotNull(cached.bridge, cached.buildup).minOfOrNull { it.out.loopStart }
+        if (key == loopPlanKey && (earliestLoop == null || earliestLoop * 1000 - player.currentPosition >= LOOP_MIN_LEAD_MS)) {
+            return cached
+        }
+        val whyBridge = StringBuilder()
+        val whyBuildup = StringBuilder()
+        val earliestOutSec = player.currentPosition / 1000.0 + LOOP_SETUP_SECONDS
+        val bridge = LoopMix.plan(
+            out = currentAnalysis,
+            outDuration = durationMs / 1000.0,
+            inn = nextAnalysis,
+            inDuration = nextDurationMs / 1000.0,
+            earliestOutSec = earliestOutSec,
+            sungOut = outLyrics.spans,
+            sungIn = inLyrics.spans,
+            allowSungFallback = forcedStyle == MixStyleId.LOOP_BRIDGE,
+            why = whyBridge,
+        )
+        val buildup = LoopMix.planSampleBuildup(
+            out = currentAnalysis,
+            outDuration = durationMs / 1000.0,
+            inn = nextAnalysis,
+            inDuration = nextDurationMs / 1000.0,
+            earliestOutSec = earliestOutSec,
+            sungOut = outLyrics.spans,
+            allowSungFallback = forcedStyle == MixStyleId.SAMPLE_BUILDUP_DROP,
+            why = whyBuildup,
+        )
+        val result = LoopCandidates(bridge = bridge, buildup = buildup)
+        loopPlanKey = key
+        loopCandidatesCache = result
+        val pick = when (forcedStyle) {
+            MixStyleId.LOOP_BRIDGE -> bridge
+            MixStyleId.SAMPLE_BUILDUP_DROP -> buildup
+            else -> bridge ?: buildup
+        }
+        val refusal = if (pick == null) {
+            when (forcedStyle) {
+                MixStyleId.LOOP_BRIDGE -> "bridge: $whyBridge"
+                MixStyleId.SAMPLE_BUILDUP_DROP -> "buildup: $whyBuildup"
+                else -> "bridge: $whyBridge; buildup: $whyBuildup"
+            }
+        } else {
+            null
+        }
+        noteLoopVerdict(pair, pick, refusal)
+        return result
+    }
+
+    private fun noteLoopVerdict(pair: String, plan: LoopMix.Plan?, refusal: String?) {
+        loopRefusal = refusal
+        val verdict = "$pair: " + (plan?.let {
+            "${if (it.mode == LoopMix.Mode.SAMPLE_BUILDUP) "sample buildup" else "loop bridge"} at " +
+                "${"%.2f".format(Locale.ROOT, it.out.loopStart)}s · ${describeLoop(it)}"
+        } ?: "no loop ($refusal)")
+        if (verdict == lastLoopVerdict) return
+        lastLoopVerdict = verdict
+        Log.d(TAG, "loop $verdict")
+    }
+
+    private fun describeLoop(plan: LoopMix.Plan): String {
+        if (plan.mode == LoopMix.Mode.SAMPLE_BUILDUP) {
+            return "4→2→1→½ roll · ${plan.out.bpm.roundToInt()} → ${plan.inn.bpm.roundToInt()} BPM drop"
+        }
+        val from = plan.out.bpm.roundToInt()
+        val to = plan.targetBpm.roundToInt()
+        val tempo = if (from == to) "$from BPM" else "$from → $to BPM over ${plan.rampBars} bars"
+        val fold = when {
+            plan.fold > 1 -> " (next in double time)"
+            plan.fold < 1 -> " (next in half time)"
+            else -> ""
+        }
+        fun side(pick: LoopMix.Pick): String {
+            val by = when (pick.checkedBy) {
+                LoopMix.Check.LYRICS -> "lyrics"
+                LoopMix.Check.MASK -> "mask"
+                LoopMix.Check.LYRICS_AND_MASK -> "lyrics + mask"
+            }
+            return "${pick.bars}-bar, clear by $by"
+        }
+        return "out ${side(plan.out)} · in ${side(plan.inn)} · $tempo$fold"
+    }
+
+    private fun beginLoop(
+        out: ExoPlayer,
+        plan: LoopMix.Plan,
+        outItem: MediaItem,
+        inItem: MediaItem,
+        durationMs: Long,
+        nextDurationMs: Long,
+    ) {
+        val into = standby()
+        if (out === into) return
+        val nextIndex = out.nextMediaItemIndex
+        if (nextIndex == C.INDEX_UNSET) return
+        val outPort = loopPortOf(out) ?: return
+        val inPort = loopPortOf(into) ?: return
+        endEase(clickless = false)
+        phase = Phase.LOOP_ARMING
+        smartFadeActive = true
+        handedOff = false
+        outgoing = out
+        incoming = into
+        outgoingItemIndex = out.currentMediaItemIndex
+        armDeadline = SystemClock.elapsedRealtime() + LOOP_BUILD_TIMEOUT_MS
+        armAutoMixVisual(out, into, nextIndex, (0 until out.mediaItemCount).map(out::getMediaItemAt))
+        holdAtEnd(out)
+        val sampleRate = outPort.sampleRate
+        val inLevel = (loudnessGain(inItem.mediaId) / loudnessGain(outItem.mediaId))
+            .takeIf { it.isFinite() && it > 0f } ?: 1f
+        Log.d(
+            TAG,
+            "loop build (${plan.mode}) ${outItem.mediaId}->${inItem.mediaId} at ${sampleRate}Hz, loop at " +
+                "${"%.2f".format(Locale.ROOT, plan.out.loopStart)}s, playhead ${out.currentPosition}ms",
+        )
+        loopBuildJob = scope.launch {
+            val began = SystemClock.elapsedRealtime()
+            val session = withContext(Dispatchers.Default) {
+                runCatching {
+                    LoopMixSession.build(plan, outItem.mediaId, inItem.mediaId, sampleRate, inLevel) { side, from, to ->
+                        if (side == LoopMix.Side.OUT) {
+                            loopRegion(outItem, durationMs, from, to, sampleRate)
+                        } else {
+                            loopRegion(inItem, nextDurationMs, from, to, sampleRate)
+                        }
+                    }
+                }.onFailure { Log.w(TAG, "loop build failed", it) }.getOrNull()
+            }
+            if (phase != Phase.LOOP_ARMING || outgoing !== out) {
+                session?.close()
+                return@launch
+            }
+            if (session == null) {
+                loopFallBack("the decks would not build")
+                return@launch
+            }
+            Log.d(TAG, "loop decks built in ${SystemClock.elapsedRealtime() - began}ms")
+            armLoop(session, out, into, nextIndex, outPort, inPort)
+        }
+    }
+
+    private fun armLoop(
+        session: LoopMixSession,
+        out: ExoPlayer,
+        into: ExoPlayer,
+        nextIndex: Int,
+        outPort: LoopMixPort,
+        inPort: LoopMixPort,
+    ) {
+        val items = (0 until out.mediaItemCount).map { out.getMediaItemAt(it) }
+        queuedItemCount = items.size
+        into.skipSilenceEnabled = false
+        into.repeatMode = out.repeatMode
+        into.shuffleModeEnabled = false
+        into.setPlaybackSpeed(AppSettings.playbackSpeed.value)
+        into.volume = 1f
+        out.volume = 1f
+        filters.open()
+        onBlendHeadroom(1f)
+        into.setMediaItems(items, nextIndex, (session.inStartTrack * 1000).roundToLong())
+        items.getOrNull(nextIndex)?.let { item ->
+            val after = into.nextMediaItemIndex
+            val afterId = if (after == C.INDEX_UNSET) null else items.getOrNull(after)?.mediaId
+            onArmIncoming(item, afterId)
+        }
+        into.playWhenReady = false
+        inPort.armIncoming(LoopMixPort.InArm((session.handoverTrack * 1_000_000).roundToLong()))
+        into.prepare()
+        session.attach(outPort, inPort)
+        loopSession = session
+        loopIncomingStarted = false
+        lastLoopPositionMs = -1L
+        lastLoopBeat = -1
+        items.getOrNull(nextIndex)?.let(onArmAutoMixIncoming)
+    }
+
+    private fun driveLoopArming() {
+        val out = outgoing ?: return loopBail("no outgoing player")
+        if (!out.playWhenReady) return loopBail("paused before the loop")
+        val session = loopSession
+        if (session == null) {
+            if (SystemClock.elapsedRealtime() > armDeadline) loopFallBack("the decks took too long")
+            return
+        }
+        if (session.outPort.interrupted) return loopBail("the outgoing sink was flushed", settle = false)
+        if (session.outPort.tookOver) {
+            phase = Phase.LOOP_RUNNING
+            AppSettings.smartTransitionWindow.value = null
+            AppSettings.smartMixInProgress.value = true
+            scope.launch(Dispatchers.Default) {
+                session.outPort.spliceLag()?.let { (lag, score) ->
+                    Log.d(
+                        TAG,
+                        "loop splice: deck ${"%+.2f".format(Locale.ROOT, lag * 1000.0 / session.sampleRate)}ms " +
+                            "against its song (r=${"%.3f".format(Locale.ROOT, score)})",
+                    )
+                }
+            }
+            return
+        }
+        val m = session.mixSeconds(System.nanoTime(), out.isPlaying) ?: return
+        if (m > 1.0) loopBail("the sink never reached the loop")
+    }
+
+    private fun driveLoopMix() {
+        val session = loopSession ?: return finish()
+        val out = outgoing ?: return loopBail("no outgoing player")
+        val into = incoming ?: return loopBail("no incoming player")
+        val sessionPlayer = if (handedOff) into else out
+        if (session.outPort.interrupted || (loopIncomingStarted && session.inPort.interrupted)) {
+            return loopBail("a sink was flushed", settle = false)
+        }
+        if (!sessionPlayer.playWhenReady) return loopBail("paused", settle = true)
+        val now = System.nanoTime()
+        val m = session.mixSeconds(now, out.isPlaying) ?: return
+        if (!loopIncomingStarted && m >= session.inStartAt) {
+            into.playWhenReady = true
+            loopIncomingStarted = true
+        }
+        if (loopIncomingStarted && loopAlignJob == null && into.isPlaying &&
+            session.inPort.positionUs != C.TIME_UNSET && m >= session.inStartAt + LOOP_ALIGN_SETTLE_SECONDS
+        ) {
+            startLoopAlignment(session)
+        }
+        val visualEnd = session.clock.releaseAt
+        if (m >= 0.0) AutoMixVisualFeed.start(visualGeneration, m.coerceAtMost(visualEnd))
+        if (!handedOff && m >= session.clock.handoffAt) {
+            handOff(out, into, m, visualEnd)
+        }
+        if (m >= 0.0) {
+            AutoMixVisualFeed.advance(visualGeneration, m.coerceAtMost(visualEnd), visualEnd)
+            if (m >= visualEnd) AutoMixVisualFeed.complete(visualGeneration)
+        }
+        publishLoopBeat(session, m, now)
+        announceLoopPosition()
+        if (m >= session.clock.elementAt + LOOP_END_MARGIN_SECONDS) finishLoop()
+    }
+
+    private fun startLoopAlignment(session: LoopMixSession) {
+        loopAlignJob = scope.launch {
+            repeat(LOOP_ALIGN_ROUNDS) { round ->
+                val samples = ArrayList<Double>(LOOP_ALIGN_SAMPLES)
+                repeat(LOOP_ALIGN_SAMPLES) {
+                    session.offsetNow(System.nanoTime())?.let(samples::add)
+                    delay(LOOP_ALIGN_SAMPLE_MS)
+                }
+                if (samples.size < LOOP_ALIGN_SAMPLES / 2) return@launch
+                samples.sort()
+                val error = samples[samples.size / 2]
+                Log.d(
+                    TAG,
+                    "loop align $round: incoming ${"%+.2f".format(Locale.ROOT, error * 1000)}ms against the deck",
+                )
+                session.recordAligned(error)
+                if (LoopMixSession.aligned(error)) return@launch
+                val port = session.inPort
+                val lead = if (port.processedUs != C.TIME_UNSET && port.positionUs != C.TIME_UNSET) {
+                    ((port.processedUs - port.positionUs).coerceAtLeast(0L)) / 1e6
+                } else {
+                    1.0
+                }
+                session.correct(error)
+                delay(((lead + abs(error) + 0.4) * 1000).roundToLong().coerceIn(300L, 12_000L))
+            }
+            session.offsetNow(System.nanoTime())?.let(session::recordAligned)
+        }
+    }
+
+    private fun publishLoopBeat(session: LoopMixSession, m: Double, now: Long) {
+        if (m < 0) return
+        val (beat, _) = session.clock.beatAt(m)
+        val times = session.clock.beatTimes
+        if (beat == lastLoopBeat || beat !in 0 until times.size - 1) return
+        lastLoopBeat = beat
+        val beatMs = ((times[beat + 1] - times[beat]) * 1000).toFloat()
+        val anchor = now - ((m - times[beat]) * 1e9).roundToLong()
+        AppSettings.smartMixBlend.value = MixBlend(beatMs = beatMs, beatAnchorNanos = anchor, playing = true)
+    }
+
+    private fun announceLoopPosition() {
+        val position = loopPositionMs() ?: return
+        val now = SystemClock.elapsedRealtime()
+        val wrapped = lastLoopPositionMs >= 0 && position < lastLoopPositionMs - LOOP_WRAP_MS
+        lastLoopPositionMs = position
+        if (wrapped || now - lastLoopAnnounceAt >= LOOP_ANNOUNCE_MS) {
+            lastLoopAnnounceAt = now
+            onMixPositionJump(wrapped)
+        }
+    }
+
+    fun loopPositionMs(): Long? {
+        if (phase != Phase.LOOP_RUNNING) return null
+        val session = loopSession ?: return null
+        val playing = outgoing?.isPlaying ?: return null
+        val m = session.mixSeconds(System.nanoTime(), playing) ?: return null
+        if (m < 0) return null
+        val side = if (handedOff) LoopMix.Side.IN else LoopMix.Side.OUT
+        val position = LoopMix.positionAt(session.clock, side, m) ?: return null
+        return (position * 1000).roundToLong()
+    }
+
+    private fun finishLoop() {
+        val session = loopSession
+        Log.d(
+            TAG,
+            "loop mix done: incoming ${"%+.2f".format(Locale.ROOT, session?.alignedErrorMs ?: Double.NaN)}ms",
+        )
+        loopAlignJob?.cancel()
+        loopAlignJob = null
+        loopSession = null
+        session?.outPort?.disarm()
+        session?.inPort?.disarm()
+        finish()
+        session?.renderer?.let(::closeLater)
+    }
+
+    private fun loopBail(reason: String, settle: Boolean = true) {
+        cancelAutoMixVisual()
+        val session = loopSession
+        Log.d(TAG, "loop mix stops ($phase): $reason")
+        loopBuildJob?.cancel()
+        loopBuildJob = null
+        loopAlignJob?.cancel()
+        loopAlignJob = null
+        loopSession = null
+        val out = outgoing
+        val into = incoming
+        val wasHandedOff = handedOff
+        val m = session?.mixSeconds(System.nanoTime(), playing = false)
+        val tookOver = session?.outPort?.tookOver == true
+        session?.outPort?.disarm()
+        session?.inPort?.disarm()
+        val target: Long? = when {
+            session == null -> null
+            wasHandedOff -> m?.let { LoopMix.positionAt(session.clock, LoopMix.Side.IN, it) }?.let { (it * 1000).roundToLong() }
+            tookOver -> (m?.takeIf { it >= 0 }?.let { LoopMix.positionAt(session.clock, LoopMix.Side.OUT, it) }
+                ?: session.plan.out.loopStart).let { (it * 1000).roundToLong() }
+            else -> null
+        }
+        finish()
+        session?.renderer?.let(::closeLater)
+        val sessionPlayer = if (wasHandedOff) into else out
+        if (sessionPlayer != null && target != null && (settle || (!wasHandedOff && tookOver))) {
+            sessionPlayer.seekTo(target)
+        }
+    }
+
+    private fun loopFallBack(reason: String) {
+        Log.d(TAG, "loop mix falls back to a blend: $reason")
+        outgoing?.currentMediaItem?.mediaId?.let { outId ->
+            val nextIdx = outgoing?.nextMediaItemIndex ?: C.INDEX_UNSET
+            if (nextIdx != C.INDEX_UNSET) {
+                loopFailedKey = "$outId->${outgoing?.getMediaItemAt(nextIdx)?.mediaId}"
+            }
+        }
+        loopCandidatesCache = LoopCandidates()
+        loopRefusal = reason
+        loopBail(reason, settle = false)
+    }
+
+    private fun closeLater(renderer: LoopMixRenderer) {
+        closeLoopRendererLater(scope, LOOP_RENDERER_CLOSE_DELAY_MS, renderer)
+    }
+
     // ---- Stats for nerds ----------------------------------------------------
 
     private var lastSmartPlan: TransitionPlan? = null
@@ -2553,9 +3071,33 @@ class CrossfadeController(
     }
 
     private fun describeAutomix(player: ExoPlayer, item: MediaItem): String {
+        val session = loopSession
+        if (session != null) {
+            val m = session.mixSeconds(System.nanoTime(), outgoing?.isPlaying ?: false)
+            val label = if (session.plan.mode == LoopMix.Mode.SAMPLE_BUILDUP) "sample buildup" else "loop bridge"
+            val stage = when {
+                phase == Phase.LOOP_ARMING || m == null || m < 0 ->
+                    "$label in ${ceil(-(m ?: -LOOP_ARM_LEAD_MS / 1000.0)).toInt().coerceAtLeast(0)} s"
+                m < session.clock.releaseAt -> if (session.plan.mode == LoopMix.Mode.SAMPLE_BUILDUP) "rolling" else "looping"
+                else -> "letting go"
+            }
+            val aligned = session.alignedErrorMs.takeIf { it.isFinite() }
+                ?.let { " · handover ${"%+.1f".format(Locale.ROOT, it)} ms" }.orEmpty()
+            return "Automix · $stage · ${describeLoop(session.plan)}$aligned"
+        }
         val nextIndex = player.nextMediaItemIndex
         val next = if (nextIndex == C.INDEX_UNSET) null else player.getMediaItemAt(nextIndex)
         val plan = lastSmartPlan
+        val plannedLoop = when (plan?.mixStyle) {
+            MixStyleId.LOOP_BRIDGE.id -> loopCandidatesCache.bridge
+            MixStyleId.SAMPLE_BUILDUP_DROP.id -> loopCandidatesCache.buildup
+            else -> null
+        }
+        if (plannedLoop != null && next != null && loopPlanKey?.startsWith("${item.mediaId}->${next.mediaId}|") == true) {
+            val inSeconds = (plannedLoop.out.loopStart - player.currentPosition / 1000.0).coerceAtLeast(0.0)
+            val label = if (plannedLoop.mode == LoopMix.Mode.SAMPLE_BUILDUP) "sample buildup" else "loop bridge"
+            return "Automix · $label in ${ceil(inSeconds).toInt()} s · ${describeLoop(plannedLoop)}"
+        }
         val seam = plan?.mixStyle == MixStyleId.SEAM.id
         if (plan != null && next != null && (AppSettings.smartTransitionWindow.value != null || seam)) {
             val inSeconds = ((lastSmartPlanStartMs - player.currentPosition) / 1000.0).coerceAtLeast(0.0)
@@ -2576,7 +3118,8 @@ class CrossfadeController(
             }
             val name = plan.mixStyleName.ifBlank { "mix" }
             val why = plan.policyReasons.take(2).joinToString(": ").takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
-            return "Automix · $name $whenText · $length$stretch$why"
+            val noLoop = loopRefusal?.takeIf { plan.usesLoop }?.let { " · fallback: $it" }.orEmpty()
+            return "Automix · $name $whenText · $length$stretch$why$noLoop"
         }
         fun label(target: MediaItem?, outgoing: Boolean): String {
             if (target == null) return "none"
@@ -2612,6 +3155,10 @@ class CrossfadeController(
     private fun bail() {
         cancelAutoMixVisual()
         if (phase == Phase.IDLE || phase == Phase.BAILING) return
+        if (phase == Phase.LOOP_ARMING || phase == Phase.LOOP_RUNNING) {
+            loopBail("interrupted", settle = false)
+            return
+        }
         Log.d(TAG, "bail from $phase")
         AppSettings.smartMixInProgress.value = false
         AppSettings.smartMixBlend.value = null
@@ -3433,6 +3980,20 @@ class CrossfadeController(
         /** Never run a stalled player's position on further than its loop could plausibly sleep. */
         const val MAX_EXTRAPOLATION_NANOS = 600_000_000L
         const val BAIL_STEP_MS = 15L
+
+        const val LOOP_STEP_MS = 20L
+        const val LOOP_SETUP_SECONDS = 15.0
+        const val LOOP_ARM_LEAD_MS = 12_000L
+        const val LOOP_MIN_LEAD_MS = 9_000L
+        const val LOOP_BUILD_TIMEOUT_MS = 8_000L
+        const val LOOP_ALIGN_SETTLE_SECONDS = 1.2
+        const val LOOP_ALIGN_ROUNDS = 3
+        const val LOOP_ALIGN_SAMPLES = 15
+        const val LOOP_ALIGN_SAMPLE_MS = 30L
+        const val LOOP_END_MARGIN_SECONDS = 0.3
+        const val LOOP_WRAP_MS = 400L
+        const val LOOP_ANNOUNCE_MS = 2_000L
+        const val LOOP_RENDERER_CLOSE_DELAY_MS = 1_500L
     }
 }
 
@@ -3464,3 +4025,14 @@ internal fun isSelfTransition(currentIndex: Int, nextIndex: Int): Boolean = curr
 
 /** Whether any surface can show a mix waveform, making prefetch worthwhile. */
 internal fun shouldPrefetchMixWaves(view: Any?, preview: Any?): Boolean = view != null || preview != null
+
+/**
+ * Closes a native renderer after a delay even when the service scope that
+ * scheduled it is cancelled: otherwise nativeDestroy never runs on teardown.
+ */
+internal fun closeLoopRendererLater(scope: CoroutineScope, delayMs: Long, renderer: AutoCloseable) {
+    CoroutineScope(scope.coroutineContext + NonCancellable).launch {
+        delay(delayMs)
+        renderer.close()
+    }
+}

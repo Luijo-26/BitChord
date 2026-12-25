@@ -64,7 +64,37 @@ class MixPlannerTest {
         runwaySec: Double = 60.0,
         barsAvailable: Int = 10,
         inId: String = "b",
-    ) = PairFacts(haveAnalysis, outGrid, beatLocked, keysClash, vocalClash, soft, strongEntry, runwaySec, barsAvailable, "a", inId)
+        hasMelodicIntro: Boolean = false,
+        vocalIntro: Boolean = false,
+        stemsReady: Boolean = false,
+        vocalsStemReady: Boolean = false,
+        outRhythm: RhythmFamily = RhythmFamily.UNKNOWN,
+        inRhythm: RhythmFamily = RhythmFamily.UNKNOWN,
+        rhythmClash: Boolean = false,
+        loopBridgeReady: Boolean = false,
+        sampleBuildupReady: Boolean = false,
+    ) = PairFacts(
+        haveAnalysis = haveAnalysis,
+        outGrid = outGrid,
+        beatLocked = beatLocked,
+        keysClash = keysClash,
+        vocalClash = vocalClash,
+        soft = soft,
+        strongEntry = strongEntry,
+        runwaySec = runwaySec,
+        barsAvailable = barsAvailable,
+        outId = "a",
+        inId = inId,
+        hasMelodicIntro = hasMelodicIntro,
+        vocalIntro = vocalIntro,
+        stemsReady = stemsReady,
+        vocalsStemReady = vocalsStemReady,
+        outRhythm = outRhythm,
+        inRhythm = inRhythm,
+        rhythmClash = rhythmClash,
+        loopBridgeReady = loopBridgeReady,
+        sampleBuildupReady = sampleBuildupReady,
+    )
 
     private fun close(expected: Double, actual: Double, tolerance: Double = 1e-6) =
         assertTrue(abs(expected - actual) <= tolerance, "expected $expected, got $actual")
@@ -420,5 +450,87 @@ class MixPlannerTest {
                 }
             }
         }
+    }
+
+    // ---- Phase 2: groove clash & loop/sample-buildup routing --------------------------------
+
+    @Test
+    fun rhythmClashRoutesBeatLockedPairsToGrooveClash() {
+        val withSampleDrop = MixStrategy.select(facts(beatLocked = true, rhythmClash = true, sampleBuildupReady = true))
+        assertEquals("groove-clash", withSampleDrop.strategy)
+        assertEquals(MixStyleId.SAMPLE_BUILDUP_DROP, withSampleDrop.selected)
+
+        val withoutLoop = MixStrategy.select(facts(beatLocked = true, rhythmClash = true, sampleBuildupReady = false))
+        assertEquals("groove-clash", withoutLoop.strategy)
+        assertTrue(withoutLoop.selected == MixStyleId.QUICK_SWAP || withoutLoop.selected == MixStyleId.BEAT_ECHO_OUT)
+    }
+
+    @Test
+    fun crossoverRoutesToLoopBridgeOrSampleBuildupDrop() {
+        val bridge = MixStrategy.select(
+            facts(beatLocked = false, keysClash = false, rhythmClash = false, loopBridgeReady = true),
+        )
+        assertEquals("crossover", bridge.strategy)
+        assertEquals(MixStyleId.LOOP_BRIDGE, bridge.selected)
+
+        val clashDrop = MixStrategy.select(
+            facts(beatLocked = false, rhythmClash = true, loopBridgeReady = true, sampleBuildupReady = true),
+        )
+        assertEquals("crossover", clashDrop.strategy)
+        assertEquals(MixStyleId.SAMPLE_BUILDUP_DROP, clashDrop.selected)
+
+        val dembowDrop = MixStrategy.select(
+            facts(
+                beatLocked = false,
+                outRhythm = RhythmFamily.DEMBOW,
+                inRhythm = RhythmFamily.AFRO_DANCEHALL,
+                sampleBuildupReady = true,
+            ),
+        )
+        assertEquals("crossover", dembowDrop.strategy)
+        assertEquals(MixStyleId.SAMPLE_BUILDUP_DROP, dembowDrop.selected)
+    }
+
+    @Test
+    fun flagsUsesLoopOnlyForLoopRendererStyles() {
+        for (id in MixStyleId.entries) {
+            val t = MixPlanner.toTransitionPlan(
+                MixPlanner.plan(
+                    MixPlanInput(
+                        out = analysis(bpm = 120.0),
+                        into = analysis(bpm = 120.0),
+                        outId = "a",
+                        inId = "b",
+                        outDurationSec = 240.0,
+                        inDurationSec = 240.0,
+                        earliestOutSec = 0.0,
+                        forcedStyle = id,
+                    ),
+                ),
+            )
+            val expected = id == MixStyleId.LOOP_BRIDGE || id == MixStyleId.SAMPLE_BUILDUP_DROP
+            assertEquals(expected, t.usesLoop, "usesLoop mismatch for $id")
+        }
+    }
+
+    @Test
+    fun endToEndPlanDetectsRhythmClashAtMatchingTempo() {
+        val dembow = analysis(bpm = 110.0).copy(
+            pulseRegularity = 0.85,
+            dembowSyncopation = 0.65,
+            backbeatStrength = 0.30,
+            offbeatBassRatio = 0.12,
+        )
+        val house = analysis(bpm = 110.0).copy(
+            pulseRegularity = 0.90,
+            dembowSyncopation = 0.05,
+            backbeatStrength = 0.85,
+            offbeatBassRatio = 0.02,
+        )
+        val p = plan(dembow, house)
+        assertEquals(RhythmFamily.DEMBOW, p.facts.outRhythm)
+        assertEquals(RhythmFamily.FOUR_ON_FLOOR, p.facts.inRhythm)
+        assertTrue(p.facts.rhythmClash)
+        assertEquals("groove-clash", p.decision.strategy)
     }
 }

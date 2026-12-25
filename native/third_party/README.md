@@ -16,3 +16,10 @@ licensed LGPL-3.0-only. Each adapted file names its Mornye source and keeps
 that license in its header. The direct USB driver's realtime arithmetic has
 host tests in `app/src/main/cpp/bitperfect/tests/` (see the build line at the
 top of the file); its descriptor and volume logic is tested from JUnit.
+
+## Vendored headers
+
+| Library | Upstream | License | Used by |
+|---|---|---|---|
+| signalsmith-linear | https://github.com/Signalsmith-Audio/linear | MIT | `libbitchord_loopmix.so` (FFT and STFT backend for time-stretching) |
+| signalsmith-stretch | https://github.com/Signalsmith-Audio/signalsmith-stretch | MIT | `libbitchord_loopmix.so` (Automix loop bridge and sample build-up drop) |

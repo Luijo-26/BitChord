@@ -68,6 +68,10 @@ data class MixPlanInput(
     val vocalsStemReady: Boolean = false,
     /** Optional manual override selected in Settings for testing a specific style. */
     val forcedStyle: MixStyleId? = null,
+    /** Whether a clean instrumental tempo-ramp loop bridge plan is ready for this pair. */
+    val loopBridgeReady: Boolean = false,
+    /** Whether a 4-bar progressive sample build-up drop plan is ready for this pair. */
+    val sampleBuildupReady: Boolean = false,
 )
 
 data class MixPlan(
@@ -437,6 +441,9 @@ object MixPlanner {
         val vocalIntro = haveAnalysis &&
             (sungShare(into.vocalWindows, inStart, introVocalWindowEnd) ?: 0.0) >= 0.35 &&
             (introDrop == null || introDrop - inStart >= 2.0)
+        val outRhythm = RhythmClassifier.classify(out)
+        val inRhythm = if (haveAnalysis) RhythmClassifier.classify(into) else RhythmFamily.UNKNOWN
+        val rhythmClash = RhythmClassifier.rhythmsClash(outRhythm, inRhythm)
         val facts = PairFacts(
             haveAnalysis = haveAnalysis,
             outGrid = outGrid != null,
@@ -457,6 +464,11 @@ object MixPlanner {
             vocalIntro = vocalIntro,
             stemsReady = input.stemsReady,
             vocalsStemReady = input.vocalsStemReady,
+            outRhythm = outRhythm,
+            inRhythm = inRhythm,
+            rhythmClash = rhythmClash,
+            loopBridgeReady = input.loopBridgeReady,
+            sampleBuildupReady = input.sampleBuildupReady,
         )
 
         var decision = input.seamReason?.let {
@@ -670,6 +682,7 @@ object MixPlanner {
             mixStyleName = style.name,
             inStartFraction = inStartFraction,
             usesStems = style.usesStems,
+            usesLoop = style.usesLoopRenderer,
         )
     }
 }

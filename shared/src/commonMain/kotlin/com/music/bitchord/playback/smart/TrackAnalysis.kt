@@ -113,6 +113,11 @@ data class TrackAnalysis(
      * judge one bar's loudness, which the 240-point [energyCurve] is not.
      */
     val levelWindows: List<CurveWindow> = emptyList(),
+    /** 16-step bar-folded groove metrics (0..1) from native DSP analysis. */
+    val pulseRegularity: Double = 0.0,
+    val dembowSyncopation: Double = 0.0,
+    val backbeatStrength: Double = 0.0,
+    val offbeatBassRatio: Double = 0.0,
 ) {
     /**
      * Whether this analysis actually describes a track, as opposed to standing

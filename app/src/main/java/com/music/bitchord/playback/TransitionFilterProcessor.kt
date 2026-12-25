@@ -8,6 +8,7 @@ import androidx.media3.common.util.UnstableApi
 import com.music.bitchord.playback.audio.AudioBlock
 import com.music.bitchord.playback.audio.FloatAudioProcessor
 import com.music.bitchord.playback.audio.PcmBoundary
+import com.music.bitchord.playback.loopmix.LoopMixPort
 import java.nio.ByteOrder
 import kotlin.math.exp
 import kotlin.math.ln
@@ -74,6 +75,9 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
      */
     @Volatile
     var leadUs: Long = 0L
+
+    /** The loop-mix port riding on this sink's role (swaps with active/spare filters). */
+    val loop = LoopMixPort()
 
     // ---- Three-band EQ ---------------------------------------------------------
     //

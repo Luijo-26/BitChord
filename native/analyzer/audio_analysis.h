@@ -69,6 +69,10 @@ struct TempoResult {
   double confidence = 0;
   std::vector<double> beats;
   std::vector<double> downbeats;
+  double pulse_regularity = 0;
+  double dembow_syncopation = 0;
+  double backbeat_strength = 0;
+  double offbeat_bass_ratio = 0;
 };
 
 struct MixCuePoint {
@@ -85,6 +89,10 @@ struct AnalysisResult {
   double beat_confidence = 0;
   std::vector<double> beats;
   std::vector<double> downbeats;
+  double pulse_regularity = 0;
+  double dembow_syncopation = 0;
+  double backbeat_strength = 0;
+  double offbeat_bass_ratio = 0;
   std::vector<double> phrase_boundaries;
   std::vector<Phrase> phrases;
   std::string key;

@@ -203,6 +203,10 @@ class AnalysisStore(
         val tailBeats: StoredBeats? = null,
         val vocalWindows: List<StoredCurve> = emptyList(),
         val levelWindows: List<StoredCurve> = emptyList(),
+        val pulseRegularity: Double = 0.0,
+        val dembowSyncopation: Double = 0.0,
+        val backbeatStrength: Double = 0.0,
+        val offbeatBassRatio: Double = 0.0,
     ) {
         fun toAnalysis(trackId: String) = TrackAnalysis(
             status = TrackAnalysis.STATUS_READY,
@@ -233,6 +237,10 @@ class AnalysisStore(
             tailBeats = tailBeats?.toSide(),
             vocalWindows = vocalWindows.map { it.toWindow() },
             levelWindows = levelWindows.map { it.toWindow() },
+            pulseRegularity = pulseRegularity,
+            dembowSyncopation = dembowSyncopation,
+            backbeatStrength = backbeatStrength,
+            offbeatBassRatio = offbeatBassRatio,
         )
 
         companion object {
@@ -263,6 +271,10 @@ class AnalysisStore(
                 tailBeats = analysis.tailBeats?.let(StoredBeats::of),
                 vocalWindows = analysis.vocalWindows.map(StoredCurve::of),
                 levelWindows = analysis.levelWindows.map(StoredCurve::of),
+                pulseRegularity = round(analysis.pulseRegularity),
+                dembowSyncopation = round(analysis.dembowSyncopation),
+                backbeatStrength = round(analysis.backbeatStrength),
+                offbeatBassRatio = round(analysis.offbeatBassRatio),
             )
         }
     }

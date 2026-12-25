@@ -47,6 +47,15 @@ data class PairFacts(
     val stemsReady: Boolean = false,
     /** At least vocals-stem separation is available on this device for Automix transitions. */
     val vocalsStemReady: Boolean = false,
+    /** Classified rhythmic groove families for both songs. */
+    val outRhythm: RhythmFamily = RhythmFamily.UNKNOWN,
+    val inRhythm: RhythmFamily = RhythmFamily.UNKNOWN,
+    /** True when the two songs' rhythmic families clash under a beat-locked overlap. */
+    val rhythmClash: Boolean = false,
+    /** True when a tempo-ramp instrumental loop bridge plan is available for this pair. */
+    val loopBridgeReady: Boolean = false,
+    /** True when a 4-bar progressive sample build-up drop plan is available for this pair. */
+    val sampleBuildupReady: Boolean = false,
 )
 
 data class MixDecision(
@@ -76,8 +85,8 @@ object MixStrategy {
     private val STRATEGIES = listOf(
         Strategy(
             name = "groove",
-            why = "one tempo, keys and vocals clear",
-            applies = { it.beatLocked && !it.soft && !it.keysClash && !it.vocalClash },
+            why = "one tempo, keys, vocals and rhythm clear",
+            applies = { it.beatLocked && !it.soft && !it.keysClash && !it.vocalClash && !it.rhythmClash },
             candidates = {
                 listOf(
                     MixStyleId.BASS_SWAP to 2,
@@ -88,10 +97,11 @@ object MixStrategy {
         ),
         Strategy(
             name = "groove-clash",
-            why = "one tempo, but the keys or the vocals clash: kept short",
+            why = "one tempo, but keys, vocals or rhythm clash: kept short",
             applies = { it.beatLocked && !it.soft },
             candidates = {
                 listOf(
+                    MixStyleId.SAMPLE_BUILDUP_DROP to if (it.rhythmClash && it.sampleBuildupReady) 3 else 0,
                     MixStyleId.BEAT_ECHO_OUT to if (it.vocalClash) 2 else 1,
                     MixStyleId.QUICK_SWAP to if (it.vocalClash) 1 else 2,
                 )
@@ -103,6 +113,8 @@ object MixStrategy {
             applies = {
                 !it.beatLocked && it.outGrid && !it.soft && (
                     it.hasMelodicIntro ||
+                        it.loopBridgeReady ||
+                        it.sampleBuildupReady ||
                         (!it.keysClash && it.stemsReady) ||
                         (it.vocalIntro && (it.stemsReady || it.vocalsStemReady)) ||
                         (it.keysClash && it.strongEntry)
@@ -110,7 +122,13 @@ object MixStrategy {
             },
             candidates = {
                 listOf(
-                    MixStyleId.MELODIC_BRIDGE to if (it.hasMelodicIntro) 3 else 0,
+                    MixStyleId.MELODIC_BRIDGE to if (it.hasMelodicIntro) (if (it.rhythmClash) 2 else 3) else 0,
+                    MixStyleId.SAMPLE_BUILDUP_DROP to if (it.sampleBuildupReady) {
+                        if (it.rhythmClash || it.keysClash || it.strongEntry || RhythmClassifier.prefersSampleDrop(it.outRhythm)) 3 else 2
+                    } else {
+                        0
+                    },
+                    MixStyleId.LOOP_BRIDGE to if (it.loopBridgeReady && !it.keysClash) (if (!it.rhythmClash) 3 else 1) else 0,
                     MixStyleId.BREAKDOWN_HANDOFF to if (!it.keysClash && it.stemsReady) 2 else 0,
                     MixStyleId.VOCAL_BRIDGE to if (it.vocalIntro && (it.stemsReady || it.vocalsStemReady)) 2 else 0,
                     MixStyleId.TENSION_CUT to if (it.keysClash && it.strongEntry) 2 else 0,

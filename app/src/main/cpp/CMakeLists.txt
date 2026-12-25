@@ -48,6 +48,23 @@ target_link_libraries(bitchord_analysis ${log-lib})
 # unaffected. APK-side alignment of uncompressed .so files is handled by AGP.
 target_link_options(bitchord_analysis PRIVATE "-Wl,-z,max-page-size=16384")
 
+# Automix's loop mix: two Signalsmith Stretch decks looping whole bars on a
+# ramping tempo or slicing beat rolls, rendered inside the outgoing player's
+# audio sink. Signalsmith Stretch and its FFT (signalsmith-linear) are MIT and
+# header-only, vendored under native/third_party. Fast-math is safe here
+# (nothing in it depends on exact IEEE behaviour) and lets the STFT's complex
+# arithmetic vectorise.
+add_library(bitchord_loopmix SHARED
+    ${BITCHORD_NATIVE_DIR}/loopmix/loop_mix_renderer.cpp
+    jni/loopmix_jni.cpp
+)
+target_include_directories(bitchord_loopmix PRIVATE
+    ${BITCHORD_NATIVE_DIR}
+    ${BITCHORD_NATIVE_DIR}/third_party
+)
+target_compile_options(bitchord_loopmix PRIVATE -O3 -ffast-math -fvisibility=hidden -Wno-unused-parameter)
+target_link_options(bitchord_loopmix PRIVATE "-Wl,-z,max-page-size=16384")
+
 # DSD playback (DSF/DFF). The decimator turns 1-bit DSD into float PCM for
 # DsdExtractor; DST is the lossless compression SACD rips use inside DFF.
 # DST is LGPL (see dsd/dst/NOTICE.md), so it is a library of its own that can
@@ -137,4 +154,25 @@ if(BCHORD_BUILD_NATIVE_TESTS)
     target_include_directories(usb_stream_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/bitperfect)
     target_compile_options(usb_stream_test PRIVATE -std=c++17 -Wall -Wextra)
     add_test(NAME usb_stream_test COMMAND usb_stream_test)
+
+    add_executable(loop_mix_renderer_test
+        tests/loop_mix_renderer_test.cpp
+        ${BITCHORD_NATIVE_DIR}/loopmix/loop_mix_renderer.cpp
+    )
+    target_include_directories(loop_mix_renderer_test PRIVATE
+        ${BITCHORD_NATIVE_DIR}
+        ${BITCHORD_NATIVE_DIR}/third_party
+    )
+    target_compile_options(loop_mix_renderer_test PRIVATE -std=c++17 -O2 -Wall -Wextra)
+    add_test(NAME loop_mix_renderer_test COMMAND loop_mix_renderer_test)
+
+    add_executable(groove_analysis_test
+        tests/groove_analysis_test.cpp
+        ${BITCHORD_NATIVE_DIR}/analyzer/audio_analysis.cpp
+        ${BITCHORD_NATIVE_DIR}/analyzer/tempo_analysis.cpp
+        ${BITCHORD_NATIVE_DIR}/analyzer/resampler.cpp
+    )
+    target_include_directories(groove_analysis_test PRIVATE ${BITCHORD_NATIVE_DIR}/analyzer)
+    target_compile_options(groove_analysis_test PRIVATE -std=c++17 -O2 -Wall -Wextra)
+    add_test(NAME groove_analysis_test COMMAND groove_analysis_test)
 endif()

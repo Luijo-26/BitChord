@@ -68,6 +68,8 @@ data class TransitionPlan(
     val inStartFraction: Double = 0.0,
     /** Whether the chosen style drives stem levels during the transition. */
     val usesStems: Boolean = false,
+    /** Whether the chosen style is rendered by the native Signalsmith Stretch loop engine. */
+    val usesLoop: Boolean = false,
 ) {
     val fadeMs: Long get() = (fadeSeconds * 1000).roundToLong()
 }
