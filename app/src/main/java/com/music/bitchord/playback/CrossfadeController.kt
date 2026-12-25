@@ -32,6 +32,8 @@ import com.music.bitchord.playback.smart.MixStyle
 import com.music.bitchord.playback.smart.MixStyleId
 import com.music.bitchord.playback.smart.MixStyles
 import com.music.bitchord.playback.smart.MixWaveform
+import com.music.bitchord.playback.smart.RhythmClassifier
+import com.music.bitchord.playback.smart.RhythmFamily
 import com.music.bitchord.playback.smart.TrackAnalysis
 import com.music.bitchord.playback.smart.TransitionPlan
 import com.music.bitchord.playback.smart.TransitionStyle
@@ -1573,6 +1575,11 @@ class CrossfadeController(
         fadeMs = fade
         fadeEndMs = endMs
         smartFadeActive = smart
+        if (smart && plan != null) {
+            val name = plan.mixStyleName.ifBlank { plan.mixStyle }
+            val why = plan.policyReasons.take(2).joinToString(": ").takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
+            lastTakenMixDetail = "$name$why"
+        }
         incomingCueTimeMs = cueTimeMs.coerceAtLeast(0L)
         incomingPlaybackRate = playbackRate
         outgoingPlaybackRate = outgoingRate
@@ -2787,6 +2794,7 @@ class CrossfadeController(
         endEase(clickless = false)
         phase = Phase.LOOP_ARMING
         smartFadeActive = true
+        lastTakenMixDetail = "${if (plan.mode == LoopMix.Mode.SAMPLE_BUILDUP) "sample buildup drop" else "loop bridge"} (${describeLoop(plan)})"
         handedOff = false
         outgoing = out
         incoming = into
@@ -3055,10 +3063,22 @@ class CrossfadeController(
 
     private var lastSmartPlan: TransitionPlan? = null
     private var lastSmartPlanStartMs = 0L
+    private var lastTakenMixDetail: String? = null
+
+    private fun rhythmLabel(family: RhythmFamily): String? = when (family) {
+        RhythmFamily.DEMBOW -> "dembow"
+        RhythmFamily.AFRO_DANCEHALL -> "afro/dancehall"
+        RhythmFamily.LATIN_PERCUSSION -> "latin perc"
+        RhythmFamily.FOUR_ON_FLOOR -> "4-on-4"
+        RhythmFamily.HALFTIME_GROOVE -> "halftime"
+        RhythmFamily.FREE_PULSE -> "free pulse"
+        RhythmFamily.UNKNOWN -> null
+    }
 
     /**
      * The detailed Automix line under the stream stats: both songs' analysis
-     * while it waits, then the planned mix and why a pair isn't beatmatched.
+     * while it waits, then the planned mix, groove classification, and the
+     * last decision taken so it persists after handoff.
      */
     private fun publishAutomixDetail() {
         val player = active()
@@ -3085,6 +3105,10 @@ class CrossfadeController(
                 ?.let { " · handover ${"%+.1f".format(Locale.ROOT, it)} ms" }.orEmpty()
             return "Automix · $stage · ${describeLoop(session.plan)}$aligned"
         }
+        if ((phase == Phase.ARMING || phase == Phase.FADING) && smartFadeActive && lastTakenMixDetail != null) {
+            val stage = if (phase == Phase.ARMING) "arming" else if (handedOff) "fading (handed off)" else "fading"
+            return "Automix · $stage · $lastTakenMixDetail"
+        }
         val nextIndex = player.nextMediaItemIndex
         val next = if (nextIndex == C.INDEX_UNSET) null else player.getMediaItemAt(nextIndex)
         val plan = lastSmartPlan
@@ -3097,6 +3121,19 @@ class CrossfadeController(
             val inSeconds = (plannedLoop.out.loopStart - player.currentPosition / 1000.0).coerceAtLeast(0.0)
             val label = if (plannedLoop.mode == LoopMix.Mode.SAMPLE_BUILDUP) "sample buildup" else "loop bridge"
             return "Automix · $label in ${ceil(inSeconds).toInt()} s · ${describeLoop(plannedLoop)}"
+        }
+        val outAnalysis = analysisFor(item)
+        val inAnalysis = next?.let(analysisFor)
+        val outRhythm = rhythmLabel(RhythmClassifier.classify(outAnalysis))
+        val inRhythm = inAnalysis?.let { rhythmLabel(RhythmClassifier.classify(it)) }
+        val rhythmText = if (outRhythm != null && inRhythm != null) {
+            val clash = RhythmClassifier.rhythmsClash(
+                RhythmClassifier.classify(outAnalysis),
+                RhythmClassifier.classify(inAnalysis),
+            )
+            " · groove: $outRhythm → $inRhythm" + if (clash) " (clash)" else ""
+        } else {
+            ""
         }
         val seam = plan?.mixStyle == MixStyleId.SEAM.id
         if (plan != null && next != null && (AppSettings.smartTransitionWindow.value != null || seam)) {
@@ -3119,7 +3156,7 @@ class CrossfadeController(
             val name = plan.mixStyleName.ifBlank { "mix" }
             val why = plan.policyReasons.take(2).joinToString(": ").takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
             val noLoop = loopRefusal?.takeIf { plan.usesLoop }?.let { " · fallback: $it" }.orEmpty()
-            return "Automix · $name $whenText · $length$stretch$why$noLoop"
+            return "Automix · $name $whenText · $length$stretch$rhythmText$why$noLoop"
         }
         fun label(target: MediaItem?, outgoing: Boolean): String {
             if (target == null) return "none"
@@ -3132,11 +3169,13 @@ class CrossfadeController(
             val bpm = side?.bpm ?: analysis.bpm
             val confidence = side?.confidence ?: analysis.beatConfidence
             val key = analysis.key.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
+            val rhythm = rhythmLabel(RhythmClassifier.classify(analysis))?.let { ", $it" }.orEmpty()
             val grid = if (side != null) "model grid" else "dsp grid"
             val refining = if (state == TrackAnalysisState.REFINING) ", refining" else ""
-            return "analysed (${bpm.roundToInt()} BPM$key, $grid ${"%.2f".format(Locale.ROOT, confidence)}$refining)"
+            return "analysed (${bpm.roundToInt()} BPM$key$rhythm, $grid ${"%.2f".format(Locale.ROOT, confidence)}$refining)"
         }
-        return "Automix · this song: ${label(item, true)} · next: ${label(next, false)}"
+        val last = lastTakenMixDetail?.let { " · last: $it" }.orEmpty()
+        return "Automix · this song: ${label(item, true)} · next: ${label(next, false)}$last"
     }
 
     // ---- Lifecycle of a transition -----------------------------------------
