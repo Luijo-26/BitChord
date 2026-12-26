@@ -160,6 +160,15 @@ object AudioCache {
      */
     private const val MAX_ANALYSIS_TRACK_BYTES = 16L * 1024 * 1024
 
+    /** Cooldown before retrying an analysis head that landed too few bytes. */
+    private const val ANALYSIS_HEAD_RETRY_MS = 4_000L
+
+    /** Maximum automatic retries for an incomplete analysis head in one session. */
+    private const val MAX_ANALYSIS_HEAD_ATTEMPTS = 4
+
+    /** Minimum cached prefix for TrackAnalyzer's head pass (mirrors MIN_HEAD_BYTES). */
+    private const val MIN_USABLE_HEAD_BYTES = 256L * 1024L
+
     /**
      * How long [renditionKeysFor]'s answer is reused. Short enough that a
      * rendition which just started downloading is picked up well inside the
@@ -1729,6 +1738,14 @@ object AudioCache {
     /** Video ids with a head fetch in the air, so a tick cannot stack another on top. */
     private val analysisHeadsInFlight = ConcurrentHashMap.newKeySet<String>()
 
+    /** Automatic retry bookkeeping when an analysis head fails or loses a cache lock. */
+    private val analysisHeadAttempts = ConcurrentHashMap<String, Int>()
+    private val analysisHeadRetryAt = ConcurrentHashMap<String, Long>()
+
+    /** True while an analysis head download is actively running for [uri]'s video id. */
+    fun isAnalysisHeadInFlight(uri: Uri): Boolean =
+        uri.getQueryParameter("v")?.let { it in analysisHeadsInFlight } == true
+
     /**
      * How many bytes each track's last round asked for — the only way for
      * [awaitAnalysisHead] to tell a finished head from one the round left
@@ -1927,6 +1944,8 @@ object AudioCache {
             return
         }
         val videoId = uri.getQueryParameter("v") ?: return
+        val retryAt = analysisHeadRetryAt[videoId]
+        if (retryAt != null && SystemClock.elapsedRealtime() < retryAt) return
         // One round per track per session, and it is sized correctly up front
         // rather than grown into. See [analysisHeadSize] for why growing it was
         // the wrong shape.
@@ -1954,16 +1973,21 @@ object AudioCache {
                     TrackLog.w(TAG, "analysis head round for $videoId skipped: partial is held elsewhere", videoId)
                     return@launch
                 }
+                val opusUri = Uri.parse(AutomixAnalysisSource.opusUri(videoId))
                 fetch(
                     cacheKey = videoId,
                     // Do not inherit a JioSaavn/lossless StreamChoice from
                     // playback. The base key is reserved for the lightweight
                     // YouTube Opus copy used by Automix analysis.
-                    uri = Uri.parse(AutomixAnalysisSource.opusUri(videoId)),
+                    uri = opusUri,
                     position = 0,
                     length = want,
                     pinKey = true,
                 )
+                if (cache.getCachedLength(videoId, 0, MIN_USABLE_HEAD_BYTES) < MIN_USABLE_HEAD_BYTES) {
+                    delay(250)
+                    pull(videoId, opusUri, 0, want, /* pinKey = */ true)
+                }
                 if (alignmentPrefixBytes(videoId) < MIN_ALIGNMENT_PREFIX_BYTES) {
                     // The plain Opus copy would not come: on the networks where
                     // its googlevideo resolve fails it never does, while
@@ -1975,9 +1999,14 @@ object AudioCache {
                     // disk anyway, and a failed head here otherwise costs the
                     // whole switch its smart align while the swap goes ahead
                     // regardless.
+                    val fallbackUri = if (uri.getQueryParameter("n") != null) {
+                        uri
+                    } else {
+                        Uri.parse("bitchord://watch?v=$videoId")
+                    }
                     pull(
                         videoId,
-                        Uri.parse("bitchord://watch?v=$videoId"),
+                        fallbackUri,
                         0,
                         want,
                         /* pinKey = */ false,
@@ -2000,6 +2029,16 @@ object AudioCache {
                 }
             } finally {
                 analysisHeadsInFlight.remove(videoId)
+                val cached = runCatching { cache.getCachedLength(videoId, 0, MIN_USABLE_HEAD_BYTES) }.getOrDefault(0L)
+                if (cached < MIN_USABLE_HEAD_BYTES) {
+                    val tries = analysisHeadAttempts.merge(videoId, 1, Int::plus) ?: 1
+                    if (tries < MAX_ANALYSIS_HEAD_ATTEMPTS) {
+                        analysisHeadRetryAt[videoId] = SystemClock.elapsedRealtime() + ANALYSIS_HEAD_RETRY_MS
+                        analysisHeads.remove(videoId)
+                    }
+                } else {
+                    analysisHeadRetryAt.remove(videoId)
+                }
             }
         }
     }

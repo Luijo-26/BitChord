@@ -155,6 +155,7 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
 
     private val results = ConcurrentHashMap<String, TrackAnalysis>()
     private val running = ConcurrentHashMap.newKeySet<String>()
+    private val requestedUris = ConcurrentHashMap<String, Uri>()
     private val sourceAnalysisUris = ConcurrentHashMap<String, Uri>()
     private val sourceResolutions = ConcurrentHashMap.newKeySet<String>()
     private val sourceResolutionAttempted = ConcurrentHashMap.newKeySet<String>()
@@ -280,7 +281,10 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
      * is the difference between something being wrong and something simply
      * taking the several seconds it takes.
      */
-    fun isAnalysing(trackId: String): Boolean = trackId in running
+    fun isAnalysing(trackId: String): Boolean =
+        trackId in running ||
+            trackId in sourceResolutions ||
+            (results[trackId] == null && requestedUris[trackId]?.let(cache::isAnalysisHeadInFlight) == true)
 
     /**
      * Queues [trackId] (playing at [uri]) for analysis if it is not already
@@ -318,6 +322,7 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
             return
         }
         val analysisUri = analysisUriFor(trackId, uri) ?: return
+        requestedUris[trackId] = analysisUri
 
         // Only the canonical YouTube rendition of this recording will do, not
         // the source substitute the player happens to be on: see
@@ -658,7 +663,8 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         // will not parse yet is not held against the rendition — more bytes may
         // well fix it — but a length that genuinely disagrees is.
         val expected = durationSeconds.takeIf { it.isFinite() && it > 0 }
-        if (expected != null && rendition.key != cache.cacheKeyOf(uri)) {
+        val isCanonical = AutomixAnalysisSource.isCanonicalYouTubeRendition(uri.getQueryParameter("v"), rendition.key)
+        if (expected != null && !isCanonical && rendition.key != cache.cacheKeyOf(uri)) {
             val length = openSource()?.use(AudioDecoder::containerDurationSeconds)
             if (length == null || length <= 0) {
                 // Logged rather than returned quietly. This is the likeliest way
@@ -668,7 +674,7 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
                 Log.d(TAG, "Head rendition ${rendition.key} for $trackId has no readable duration yet")
                 return null
             }
-            if (abs(length - expected) > RENDITION_DURATION_TOLERANCE) {
+            if (!isCanonical && abs(length - expected) > RENDITION_DURATION_TOLERANCE) {
                 Log.d(
                     TAG,
                     "Head rendition ${rendition.key} rejected for $trackId: " +
@@ -805,7 +811,9 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
                 badRenditions.add(candidate.key)
                 continue
             }
-            if (abs(length - expected) > RENDITION_DURATION_TOLERANCE) {
+            if (!AutomixAnalysisSource.isCanonicalYouTubeRendition(uri.getQueryParameter("v"), candidate.key) &&
+                abs(length - expected) > RENDITION_DURATION_TOLERANCE
+            ) {
                 Log.d(
                     TAG,
                     "Rendition ${candidate.key} rejected for $trackId: " +
@@ -1517,6 +1525,7 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         executor.shutdownNow()
         sourceResolutionScope.cancel()
         sourceAnalysisUris.clear()
+        requestedUris.clear()
         sourceResolutions.clear()
         sourceResolutionAttempted.clear()
         headAttempts.clear()
@@ -1590,7 +1599,7 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
          * rounding, tight enough that a different edit of the same song — where a
          * borrowed beat grid would be useless — is rejected.
          */
-        const val RENDITION_DURATION_TOLERANCE = 1.0
+        const val RENDITION_DURATION_TOLERANCE = 2.5
 
         /**
          * Stand-in bitrate for a rendition whose real length isn't recorded yet,

@@ -498,6 +498,8 @@ class CrossfadeController(
 
     /** Dedupes the per-tick plan log down to one line per distinct verdict. */
     private var lastPlanVerdict = ""
+    private var armedNextMediaId: String? = null
+    private var lastPlannedPair: Pair<String, String>? = null
 
     /**
      * Where the listener last seeked to, as (media id, seconds): a seek that
@@ -879,6 +881,9 @@ class CrossfadeController(
         // simply froze on the previous pair, so a track that had not been
         // analysed kept showing the *departing* track's "analysed" until
         // ticking resumed.
+        if (AppSettings.smartFadeEnabled.value && !mixingHeld()) {
+            requestQueueAnalysis()
+        }
         publishAnalysisState()
         publishAutomixDetail()
         expireMixPreview()
@@ -1103,6 +1108,8 @@ class CrossfadeController(
         // analysis and cueing are deliberately never applied to either side
         // of a transition involving a video row.
         if (currentItem.isVideoOrigin || nextItem.isVideoOrigin) {
+            lastSmartPlan = null
+            lastPlannedPair = null
             AppSettings.smartTransitionWindow.value = null
             AppSettings.smartMixInProgress.value = false
             return
@@ -1154,6 +1161,7 @@ class CrossfadeController(
         }
 
         lastSmartPlan = plan
+        lastPlannedPair = currentItem.mediaId to nextItem.mediaId
         lastSmartPlanStartMs = (plan.transitionStart * 1000).roundToLong()
         publishMixPreview(currentItem, nextItem, duration, nextDuration, currentAnalysis, nextAnalysis, analysisState, plan, advanced)
 
@@ -1302,6 +1310,23 @@ class CrossfadeController(
      * on repeat-one, which will hand over to this same next track as soon as
      * the loop is switched off.
      */
+    private fun requestQueueAnalysis() {
+        val player = active()
+        val currentItem = player.currentMediaItem ?: return
+        if (!currentItem.isVideoOrigin) {
+            val currentDuration = player.duration.takeIf { it != C.TIME_UNSET && it > 0L }
+                ?: queuedDurationMs(currentItem)
+            requestAnalysis(currentItem, currentDuration)
+        }
+        val nextIndex = player.nextMediaItemIndex
+        if (nextIndex == C.INDEX_UNSET) return
+        if (isSelfTransition(player.currentMediaItemIndex, nextIndex)) return
+        val nextItem = player.getMediaItemAt(nextIndex)
+        if (!nextItem.isVideoOrigin) {
+            requestAnalysis(nextItem, nextItemDurationMs(nextIndex, nextItem))
+        }
+    }
+
     private fun requestAnalysisAround(player: ExoPlayer, duration: Long) {
         val currentItem = player.currentMediaItem ?: return
         val nextIndex = player.nextMediaItemIndex
@@ -1453,6 +1478,11 @@ class CrossfadeController(
         planInFlight = plan
         pendingTakenMixDetail = if (smart && plan != null) formatTakenMixDetail(plan) else null
         pendingTakenMixMediaId = if (smart && plan != null && nextIndex in 0 until out.mediaItemCount) {
+            out.getMediaItemAt(nextIndex).mediaId
+        } else {
+            null
+        }
+        armedNextMediaId = if (nextIndex in 0 until out.mediaItemCount) {
             out.getMediaItemAt(nextIndex).mediaId
         } else {
             null
@@ -2520,7 +2550,9 @@ class CrossfadeController(
         val next = if (nextIndex == C.INDEX_UNSET) null else player.getMediaItemAt(nextIndex)
         val plan = lastSmartPlan
         val seam = plan?.mixStyle == MixStyleId.SEAM.id
-        if (plan != null && next != null && (AppSettings.smartTransitionWindow.value != null || seam)) {
+        if (plan != null && next != null && lastPlannedPair == (item.mediaId to next.mediaId) &&
+            (AppSettings.smartTransitionWindow.value != null || seam)
+        ) {
             val inSeconds = ((lastSmartPlanStartMs - player.currentPosition) / 1000.0).coerceAtLeast(0.0)
             val whenText = if (inSeconds > 0) "in ${ceil(inSeconds).toInt()} s" else "now"
             // No blend to mark on the seek bar, so this line is the one place
@@ -2548,6 +2580,7 @@ class CrossfadeController(
         }
         fun label(target: MediaItem?, outgoing: Boolean): String {
             if (target == null) return "none"
+            if (target.isVideoOrigin) return "video"
             val analysis = analysisFor(target)
             val state = stateOf(target, analysis)
             if (state == TrackAnalysisState.ANALYSING) return "analysing…"
@@ -2641,6 +2674,7 @@ class CrossfadeController(
         filters.parkReverbs()
         onBlendHeadroom(1f)
         lanes = Lanes()
+        armedNextMediaId = null
         pendingTakenMixDetail = null
         pendingTakenMixMediaId = null
         incomingStarted = true
@@ -2692,7 +2726,15 @@ class CrossfadeController(
     /** Still a next track, still playing, still switched on — by whichever setting armed this one. */
     private fun stillWorthFading(): Boolean {
         val stillOn = if (smartFadeActive) AppSettings.smartFadeEnabled.value else configuredFadeMs() > 0L
-        return stillOn && (outgoing ?: active()).hasNextMediaItem()
+        val outPlayer = outgoing ?: active()
+        if (!stillOn || !outPlayer.hasNextMediaItem()) return false
+        if (!handedOff && phase == Phase.ARMING && armedNextMediaId != null) {
+            val nextIdx = outPlayer.nextMediaItemIndex
+            if (nextIdx == C.INDEX_UNSET || outPlayer.getMediaItemAt(nextIdx).mediaId != armedNextMediaId) {
+                return false
+            }
+        }
+        return true
     }
 
     /**
