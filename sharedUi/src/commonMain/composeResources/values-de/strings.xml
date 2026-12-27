@@ -336,4 +336,5 @@
     <string name="automix_overview_unavailable">Kein Automix-Übergang in Sicht</string>
     <string name="search_filter_all">Alle</string>
     <string name="songs">Songs</string>
+    <string name="videos">Videos</string>
 </resources>

@@ -336,4 +336,5 @@
     <string name="santa_cap_play">크리스마스 음악 재생</string>
     <string name="search_filter_all">전체</string>
     <string name="songs">음악</string>
+    <string name="videos">동영상</string>
 </resources>

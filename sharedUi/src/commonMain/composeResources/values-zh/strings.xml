@@ -335,4 +335,5 @@
     <string name="automix_overview_unavailable">接下来没有 Automix 过渡</string>
     <string name="search_filter_all">全部</string>
     <string name="songs">歌曲</string>
+    <string name="videos">视频</string>
 </resources>

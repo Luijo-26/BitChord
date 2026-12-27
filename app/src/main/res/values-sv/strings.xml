@@ -1258,8 +1258,8 @@
     <string name="offline_liked_empty">Låtar du gillar på den här enheten visas här</string>
     <string name="saved_on_this_device">Sparad på den här enheten</string>
     <string name="spotify_import_empty_playlist">Inga låtar i den här spellistan</string>
-    <string name="spotify_import_language_preference" translatable="false">Språkpreferens</string>
-    <string name="spotify_import_language_hint" translatable="false">t.ex. punjabi, marathi, koreanska…</string>
+    <string name="spotify_import_language_preference">Språkpreferens</string>
+    <string name="spotify_import_language_hint">t.ex. punjabi, marathi, koreanska…</string>
     <string name="spotify_library_subtitle">Dina Spotify-spellistor</string>
     <string name="onboarding_title">Miljontals låtar, streama på BitChord</string>
     <string name="onboarding_name_prompt">Vad ska vi kalla dig?</string>

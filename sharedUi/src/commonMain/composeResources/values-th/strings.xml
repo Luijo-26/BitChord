@@ -335,4 +335,5 @@
     <string name="automix_overview_unavailable">ไม่มีการเปลี่ยนเพลง Automix ที่กำลังจะมาถึง</string>
     <string name="search_filter_all">ทั้งหมด</string>
     <string name="songs">เพลง</string>
+    <string name="videos">วิดีโอ</string>
 </resources>

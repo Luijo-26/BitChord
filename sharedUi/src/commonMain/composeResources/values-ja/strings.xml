@@ -335,4 +335,5 @@
     <string name="automix_overview_unavailable">次の Automix トランジションはありません</string>
     <string name="search_filter_all">すべて</string>
     <string name="songs">曲</string>
+    <string name="videos">動画</string>
 </resources>
