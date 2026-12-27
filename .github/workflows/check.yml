@@ -47,24 +47,38 @@ jobs:
       - name: Tests
         run: |
           set +e
-          ./gradlew testDevDebugUnitTest --stacktrace 2>&1 | tee /tmp/gradle.log
+          ./gradlew testDevDebugUnitTest 2>&1 | tee /tmp/gradle.log
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
-            grep -E "^e: |error:|ERROR:|FAILURE:|^\* What went wrong:|^> " /tmp/gradle.log | head -n 40 | while IFS= read -r line; do
-              echo "::error::${line}"
-            done
+            python3 -c '
+          import pathlib, re
+          lines = pathlib.Path("/tmp/gradle.log").read_text(errors="replace").splitlines()
+          interesting = [l for l in lines if not re.match(r"^> (Task|Configure) ", l) and re.search(r"(^e: |error:|ERROR:|AAPT:|FAILURE:|What went wrong:|Caused by:|FAILED|Exception|Unresolved|Conflicting)", l)]
+          for i in range(0, min(len(interesting), 24), 4):
+              chunk = "\n".join(interesting[i:i+4])[:3500].replace("%","%25").replace("\r","%0D").replace("\n","%0A")
+              print(f"::error title=Err{i}::{chunk}")
+          tail = "\n".join(lines[-45:])[:3500].replace("%","%25").replace("\r","%0D").replace("\n","%0A")
+          print(f"::error title=Tail::{tail}")
+          '
             exit "$status"
           fi
 
       - name: Build the dev APK
         run: |
           set +e
-          ./gradlew assembleDevDebug --stacktrace 2>&1 | tee /tmp/gradle.log
+          ./gradlew assembleDevDebug 2>&1 | tee /tmp/gradle.log
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
-            grep -E "^e: |error:|ERROR:|FAILURE:|^\* What went wrong:|^> " /tmp/gradle.log | head -n 40 | while IFS= read -r line; do
-              echo "::error::${line}"
-            done
+            python3 -c '
+          import pathlib, re
+          lines = pathlib.Path("/tmp/gradle.log").read_text(errors="replace").splitlines()
+          interesting = [l for l in lines if not re.match(r"^> (Task|Configure) ", l) and re.search(r"(^e: |error:|ERROR:|AAPT:|FAILURE:|What went wrong:|Caused by:|FAILED|Exception|Unresolved|Conflicting)", l)]
+          for i in range(0, min(len(interesting), 24), 4):
+              chunk = "\n".join(interesting[i:i+4])[:3500].replace("%","%25").replace("\r","%0D").replace("\n","%0A")
+              print(f"::error title=Err{i}::{chunk}")
+          tail = "\n".join(lines[-45:])[:3500].replace("%","%25").replace("\r","%0D").replace("\n","%0A")
+          print(f"::error title=Tail::{tail}")
+          '
             exit "$status"
           fi
 
