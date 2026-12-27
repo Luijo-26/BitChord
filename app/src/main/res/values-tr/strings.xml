@@ -233,8 +233,8 @@
     <string name="skip_silence">Sessizliği atla</string>
     <string name="skip_silence_subtitle">Bir saniyeden uzun boşlukları kırp</string>
     <string name="skip_silence_float_subtitle">32 bit float çıkışta kullanılamaz</string>
-    <string name="smart_track_buffering">Smart track buffering</string>
-    <string name="smart_track_buffering_subtitle">Stores the full track temporarily to prevent playback interruptions. Uses extra storage and data</string>
+    <string name="smart_track_buffering">Akıllı parça arabellekleme</string>
+    <string name="smart_track_buffering_subtitle">Oynatma kesintilerini önlemek için tüm parçayı geçici olarak depolar. Ek depolama ve veri kullanır</string>
     <string name="equalizer">Ekolayzır</string>
     <string name="equalizer_subtitle">Cihazınızın sistem paneli</string>
     <string name="show_nerd_stats">Meraklılar için istatistikleri göster</string>
@@ -596,7 +596,7 @@
     <string name="lyrics_share_description">Seçtiğin satırlar, kapakla birlikte bir kart üzerine yerleştirildi.</string>
     <string name="lyrics_share_story">Hikâyeye dönüştür</string>
     <string name="lyrics_share_story_revert">Karta dönüştür</string>
-    <string name="lyrics_share_canvas">Canvas</string>
+    <string name="lyrics_share_canvas">Tuval</string>
     <string name="lyrics_share_video">Video</string>
     <string name="lyrics_share_image">Görsel</string>
     <string name="lyrics_share_saving">Kaydediliyor…</string>
@@ -1112,22 +1112,22 @@
     <string name="settings_search_empty">“%1$s” ile eşleşen ayar yok</string>
 
 
-    <string name="content_preferences">Content Preferences</string>
-    <string name="hide_recents">Hide Recents</string>
-    <string name="hide_home_videos">Hide videos from Home</string>
-    <string name="hide_home_videos_subtitle">Shelves of only videos go too. Search, artists and playlists still show them</string>
-    <string name="hide_top_picks">Hide Top Picks for You</string>
+    <string name="content_preferences">İçerik Tercihleri</string>
+    <string name="hide_recents">Son Çalınanları Gizle</string>
+    <string name="hide_home_videos">Ana sayfadan videoları gizle</string>
+    <string name="hide_home_videos_subtitle">Yalnızca videolardan oluşan raflar da gider. Arama, sanatçılar ve çalma listeleri bunları hâlâ gösterir</string>
+    <string name="hide_top_picks">Sizin İçin En İyileri Gizle</string>
     <string name="speed_dial">Hızlı arama</string>
     <string name="speed_dial_subtitle">YouTube\'un Tekrar dinle bölümünü Ana sayfanın en üstünde ızgara olarak göster</string>
-    <string name="hide_home_chips">Hide Category Chips</string>
-    <string name="hide_home_moods">Hide Find Your Mood</string>
+    <string name="hide_home_chips">Kategori Etiketlerini Gizle</string>
+    <string name="hide_home_moods">Ruh Halinizi Bulun Bölümünü Gizle</string>
     <string name="customize_home">Ana sayfayı özelleştir</string>
     <string name="customize_home_subtitle">Bölümleri göster, gizle ve yeniden sırala</string>
     <string name="home_section_top_picks">Sizin için öne çıkanlar</string>
-    <string name="square_video_thumbnails">Square video thumbnails</string>
-    <string name="square_video_thumbnails_subtitle">Show music videos as squares everywhere, including the player</string>
-    <string name="prefer_music_only">Replace music videos with tracks</string>
-    <string name="prefer_music_only_subtitle">Play the audio track instead of the video. Installed addons are tried first, then the YouTube Music audio version; the next queue track is prepared ahead of time.</string>
+    <string name="square_video_thumbnails">Kare video küçük resimleri</string>
+    <string name="square_video_thumbnails_subtitle">Oynatıcı dahil her yerde müzik videolarını kare olarak göster</string>
+    <string name="prefer_music_only">Müzik videolarını parçalarla değiştir</string>
+    <string name="prefer_music_only_subtitle">Video yerine ses parçasını çal. Önce yüklü eklentiler, ardından YouTube Music ses sürümü denenir; sıradaki parça önceden hazırlanır.</string>
     <string name="smart_version_alignment">Akıllı ses hizalama</string>
     <string name="smart_version_alignment_subtitle">Tam karşılık gelen çalma anını bulmak için ses dalga biçimlerini analiz eder</string>
 
@@ -1190,7 +1190,7 @@
 
     <string name="eq_preset_treble_cut">Tiz kısma</string>
 
-    <string name="eq_preset_loudness">Loudness</string>
+    <string name="eq_preset_loudness">Ses yüksekliği</string>
 
     <string name="eq_preset_spoken_word">Konuşma</string>
 
@@ -1227,15 +1227,15 @@
 
 
     <string name="audio_pipeline">Ses Hattı</string>
-    <string name="cast_dialog_title">Cast</string>
-    <string name="cast_dialog_subtitle">Play on a Chromecast or Google Cast speaker</string>
-    <string name="cast_searching">Looking for devices…</string>
-    <string name="cast_searching_hint">Your phone and the receiver need to be on the same Wi-Fi network.</string>
-    <string name="cast_device_connecting">Connecting…</string>
-    <string name="cast_device_connected">Casting</string>
-    <string name="cast_stop">Stop casting</string>
-    <string name="cast_track_unsupported">This track can\'t be cast</string>
-    <string name="cast_connect_failed">Couldn\'t connect to the receiver</string>
+    <string name="cast_dialog_title">Yayınla</string>
+    <string name="cast_dialog_subtitle">Chromecast veya Google Cast hoparlörde çal</string>
+    <string name="cast_searching">Cihazlar aranıyor…</string>
+    <string name="cast_searching_hint">Telefonunuz ve alıcı aynı Wi-Fi ağında olmalıdır.</string>
+    <string name="cast_device_connecting">Bağlanıyor…</string>
+    <string name="cast_device_connected">Yayınlanıyor</string>
+    <string name="cast_stop">Yayını durdur</string>
+    <string name="cast_track_unsupported">Bu parça yayınlanamıyor</string>
+    <string name="cast_connect_failed">Alıcıya bağlanılamadı</string>
     <string name="audio_pipeline_subtitle">Kod çözücüden çıkışa canlı sinyal yolu</string>
 
     <string name="pipeline_track_info">Parça Bilgisi</string>
@@ -1440,9 +1440,9 @@
     <string name="wear_os_code_hint">Eşleme kodu</string>
     <string name="wear_os_done">Bitti</string>
     <string name="signed_by">%1$s tarafından imzalandı</string>
-    <string name="no_audio_version">No audio version found for this video</string>
-    <string name="no_video_version">No video version found for this song</string>
-    <string name="version_switch_in_party">Everyone in Listen Together hears the same version</string>
+    <string name="no_audio_version">Bu video için ses sürümü bulunamadı</string>
+    <string name="no_video_version">Bu şarkı için video sürümü bulunamadı</string>
+    <string name="version_switch_in_party">Birlikte dinle odasındaki herkes aynı sürümü duyar</string>
     <string name="opened_file">Açılan dosya</string>
     <string name="folders">Klasörler</string>
     <string name="folder">Klasör</string>
@@ -1731,4 +1731,20 @@
     <string name="connect_footer">Aynı Wi-Fi veya Ethernet ağında, bu telefonun erişim noktasında ve USB üzerinden internet paylaşımında çalışır. Eşleştirilen bilgisayar, yeniden başlatma veya IP adresi değişikliğinden sonra bile kendiliğinden yeniden bağlanır.</string>
     <string name="connect_download_pc">Bilgisayar için BitChord\'u indir</string>
     <string name="connect_download_pc_subtitle">Masaüstü uygulaması, GitHub\'da ücretsiz</string>
+    <string name="spotify_import_language_preference">Dil tercihi</string>
+    <string name="spotify_import_language_hint">örn. Pencapça, Marathi, Korece…</string>
+    <string name="audio_quality_low_detail">~64 kbps · en küçük indirme</string>
+    <string name="audio_quality_medium_detail">Mevcut en iyi · ~171 kbps Opus</string>
+    <string name="audio_quality_high_detail">JioSaavn ile 320kbps’ye kadar, YouTube yedekli</string>
+    <string name="audio_quality_lossless_detail">Eklentileriniz + JioSaavn, mümkün olduğunda bit düzeyinde birebir</string>
+    <string name="download_quality_standard_detail">~128 kbps Opus · cihaza daha fazlası sığar</string>
+    <string name="download_quality_high_detail">Sunulan en iyi ses; önce kaynak kalitesi</string>
+    <string name="download_quality_lossless_detail">Kaynakta varsa bit düzeyinde birebir, yoksa en iyi Opus</string>
+    <string name="output_pcm_16_bit">16 bit PCM</string>
+    <string name="output_pcm_32_bit_float">32 bit kayan nokta</string>
+    <string name="playlist_privacy_private">Gizli</string>
+    <string name="playlist_privacy_unlisted">Liste dışı</string>
+    <string name="playlist_privacy_public">Herkese açık</string>
+    <string name="spotify_import_no_preference">Tercih Yok</string>
+    <string name="spotify_import_manual_other">Manuel / Diğer</string>
 </resources>

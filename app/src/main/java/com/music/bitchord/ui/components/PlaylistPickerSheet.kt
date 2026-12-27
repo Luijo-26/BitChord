@@ -526,7 +526,7 @@ private fun NewPlaylistForm(
                 PlaylistPrivacy.entries.forEach { option ->
                     PrivacyPill(
                         icon = option.icon,
-                        label = option.label,
+                        label = option.localizedLabel(),
                         selected = option == privacy,
                         onClick = { privacy = option },
                     )
@@ -633,6 +633,15 @@ internal fun RenamePlaylistForm(
  * link, a globe. Three words that all sound like degrees of the same thing
  * read much faster as three different shapes.
  */
+@Composable
+internal fun PlaylistPrivacy.localizedLabel(): String = stringResource(
+    when (this) {
+        PlaylistPrivacy.PRIVATE -> R.string.playlist_privacy_private
+        PlaylistPrivacy.UNLISTED -> R.string.playlist_privacy_unlisted
+        PlaylistPrivacy.PUBLIC -> R.string.playlist_privacy_public
+    },
+)
+
 private val PlaylistPrivacy.icon: ImageVector
     get() = when (this) {
         PlaylistPrivacy.PRIVATE -> Icons.Rounded.Lock

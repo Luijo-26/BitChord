@@ -920,7 +920,7 @@ private fun SourceRow(
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        text = quality.label,
+                        text = quality.localizedLabel(),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
                         maxLines = 1,
