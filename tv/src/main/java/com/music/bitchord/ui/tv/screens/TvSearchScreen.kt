@@ -44,6 +44,7 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.UiState
 import com.music.bitchord.playback.playSongs
 import com.music.bitchord.ui.MainViewModel
+import com.music.bitchord.ui.screens.localizedLabel
 import com.music.bitchord.ui.tv.components.TvActivityIndicator
 import com.music.bitchord.ui.tv.components.TvButton
 import com.music.bitchord.ui.tv.components.TvChromeScrollEffect
@@ -163,7 +164,7 @@ fun TvSearchScreen(
                 if (resultsState != null) {
                     Spacer(modifier = Modifier.height(14.dp))
                     TvSegmented(
-                        options = SearchFilters.map { it.label },
+                        options = SearchFilters.map { it.localizedLabel() },
                         selectedIndex = SearchFilters.indexOf(filter).coerceAtLeast(0),
                         onSelect = { viewModel.onFilterChange(SearchFilters[it]) },
                     )

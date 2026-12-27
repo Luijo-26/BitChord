@@ -209,8 +209,8 @@
     <string name="skip_silence">खामोशी छोड़ें</string>
     <string name="skip_silence_subtitle">एक सेकंड से लंबे गैप को काटता है</string>
     <string name="skip_silence_float_subtitle">32-बिट फ़्लोट आउटपुट पर उपलब्ध नहीं</string>
-    <string name="smart_track_buffering">Smart track buffering</string>
-    <string name="smart_track_buffering_subtitle">Stores the full track temporarily to prevent playback interruptions. Uses extra storage and data</string>
+    <string name="smart_track_buffering">स्मार्ट ट्रैक बफ़रिंग</string>
+    <string name="smart_track_buffering_subtitle">प्लेबैक रुकावटों को रोकने के लिए पूरा ट्रैक अस्थायी रूप से सहेजता है। अतिरिक्त स्टोरेज और डेटा का उपयोग करता है</string>
     <string name="equalizer">इक्वलाइज़र</string>
     <string name="equalizer_subtitle">आपके डिवाइस का सिस्टम पैनल</string>
     <string name="show_nerd_stats">टेक्निकल आंकड़े दिखाएं</string>
@@ -557,8 +557,8 @@
     <string name="default_replay_holder">BitChord श्रोता</string>
     <string name="different_albums">अलग-अलग एल्बम</string>
     <string name="genres_pending">आपके सुनने का इतिहास बढ़ने पर शैलियां दिखेंगी</string>
-    <string name="hour_am">%1$d AM</string>
-    <string name="hour_pm">%1$d PM</string>
+    <string name="hour_am">%1$d पूर्वाह्न</string>
+    <string name="hour_pm">%1$d अपराह्न</string>
     <string name="hours_minutes_short">%1$dh %2$dm</string>
     <string name="listen_most_around">आप सबसे ज़्यादा %1$s के आसपास सुनते हैं।</string>
     <string name="lyrics_share_title">गाने के शब्द साझा करें</string>
@@ -1116,7 +1116,7 @@
     <string name="use_this_profile">इस प्रोफ़ाइल का उपयोग करें</string>
 
 
-    <string name="lyrics_offset">Lyrics offset</string>
+    <string name="lyrics_offset">लिरिक्स ऑफ़सेट</string>
 
 
 
@@ -1152,94 +1152,94 @@
 
     <string name="auto_unavailable_subtitle">फ़ोल्डर फिर से खोलें और दोबारा कोशिश करें</string>
 
-    <string name="settings_search_hint">Search settings</string>
+    <string name="settings_search_hint">सेटिंग्स खोजें</string>
 
-    <string name="settings_search_empty">No settings match “%1$s”</string>
+    <string name="settings_search_empty">“%1$s” से मेल खाने वाली कोई सेटिंग नहीं मिली</string>
 
 
-    <string name="content_preferences">Content Preferences</string>
-    <string name="hide_recents">Hide Recents</string>
-    <string name="hide_home_videos">Hide videos from Home</string>
-    <string name="hide_home_videos_subtitle">Shelves of only videos go too. Search, artists and playlists still show them</string>
-    <string name="hide_top_picks">Hide Top Picks for You</string>
+    <string name="content_preferences">सामग्री प्राथमिकताएँ</string>
+    <string name="hide_recents">हाल ही के आइटम छिपाएँ</string>
+    <string name="hide_home_videos">होम से वीडियो छिपाएँ</string>
+    <string name="hide_home_videos_subtitle">केवल वीडियो वाले शेल्फ़ भी हट जाते हैं। खोज, कलाकार और प्लेलिस्ट में वे अभी भी दिखते हैं</string>
+    <string name="hide_top_picks">आपके लिए शीर्ष पसंद छिपाएँ</string>
     <string name="speed_dial">स्पीड डायल</string>
     <string name="speed_dial_subtitle">YouTube की \'फिर से सुनें\' को होम के सबसे ऊपर ग्रिड के रूप में दिखाएं</string>
-    <string name="hide_home_chips">Hide Category Chips</string>
-    <string name="hide_home_moods">Hide Find Your Mood</string>
+    <string name="hide_home_chips">श्रेणी चिप्स छिपाएँ</string>
+    <string name="hide_home_moods">अपना मूड खोजें छिपाएँ</string>
     <string name="customize_home">होम को अनुकूलित करें</string>
     <string name="customize_home_subtitle">सेक्शन दिखाएँ, छिपाएँ और क्रम बदलें</string>
     <string name="home_section_top_picks">आपके लिए टॉप पिक्स</string>
-    <string name="square_video_thumbnails">Square video thumbnails</string>
-    <string name="square_video_thumbnails_subtitle">Show music videos as squares everywhere, including the player</string>
-    <string name="prefer_music_only">Replace music videos with tracks</string>
-    <string name="prefer_music_only_subtitle">Play the audio track instead of the video. Installed addons are tried first, then the YouTube Music audio version; the next queue track is prepared ahead of time.</string>
+    <string name="square_video_thumbnails">वर्गाकार वीडियो थंबनेल</string>
+    <string name="square_video_thumbnails_subtitle">प्लेयर सहित हर जगह म्यूज़िक वीडियो को वर्गाकार रूप में दिखाएँ</string>
+    <string name="prefer_music_only">म्यूज़िक वीडियो को ऑडियो ट्रैक से बदलें</string>
+    <string name="prefer_music_only_subtitle">वीडियो के बजाय ऑडियो ट्रैक चलाएँ। पहले इंस्टॉल किए गए ऐडऑन आज़माए जाते हैं, फिर YouTube Music ऑडियो वर्शन; कतार का अगला ट्रैक पहले से तैयार रखा जाता है।</string>
     <string name="smart_version_alignment">स्मार्ट ऑडियो अलाइनमेंट</string>
     <string name="smart_version_alignment_subtitle">ठीक मेल खाने वाला प्लेबैक पल ढूँढने के लिए ऑडियो वेवफ़ॉर्म का विश्लेषण करता है</string>
 
-    <string name="equalizer_footer">Shapes the sound inside BitChord, before it reaches the system.</string>
+    <string name="equalizer_footer">सिस्टम तक पहुँचने से पहले BitChord के भीतर ध्वनि को संवारता है।</string>
 
-    <string name="equalizer_dynamic">Dynamic</string>
+    <string name="equalizer_dynamic">डायनामिक</string>
 
-    <string name="equalizer_manual">Manual</string>
+    <string name="equalizer_manual">मैनुअल</string>
 
-    <string name="equalizer_tone">Tone</string>
+    <string name="equalizer_tone">टोन</string>
 
-    <string name="equalizer_tilt">Tilt</string>
+    <string name="equalizer_tilt">टिल्ट</string>
 
-    <string name="equalizer_contour">Contour</string>
+    <string name="equalizer_contour">कंटूर</string>
 
-    <string name="equalizer_broad">Broad</string>
+    <string name="equalizer_broad">व्यापक</string>
 
-    <string name="equalizer_focused">Focused</string>
+    <string name="equalizer_focused">केंद्रित</string>
 
-    <string name="equalizer_broad_footer">Drag left for a warmer sound and right for a brighter one; down scoops the middle, up brings it forward. Broad moves wide stretches of the spectrum at once.</string>
+    <string name="equalizer_broad_footer">गर्म ध्वनि के लिए बाईं ओर और चमकदार ध्वनि के लिए दाईं ओर खींचें; नीचे करने से मध्य आवृत्तियाँ कम होती हैं, ऊपर करने से उभरती हैं। व्यापक मोड स्पेक्ट्रम के बड़े हिस्सों को एक साथ बदलता है।</string>
 
-    <string name="equalizer_focused_footer">Drag left for a warmer sound and right for a brighter one; down scoops the middle, up brings it forward. Focused works on narrower stretches, so it changes less around what it moves.</string>
+    <string name="equalizer_focused_footer">गर्म ध्वनि के लिए बाईं ओर और चमकदार ध्वनि के लिए दाईं ओर खींचें; नीचे करने से मध्य आवृत्तियाँ कम होती हैं, ऊपर करने से उभरती हैं। केंद्रित मोड संकरे हिस्सों पर काम करता है, इसलिए आसपास कम बदलाव होता है।</string>
 
-    <string name="equalizer_preset">Preset</string>
+    <string name="equalizer_preset">प्रीसेट</string>
 
-    <string name="equalizer_bands">Bands</string>
+    <string name="equalizer_bands">बैंड</string>
 
-    <string name="equalizer_bands_footer">Moving a band leaves the preset behind and the curve becomes your own.</string>
+    <string name="equalizer_bands_footer">किसी बैंड को हिलाने से प्रीसेट छूट जाता है और कर्व आपका अपना बन जाता है।</string>
 
-    <string name="equalizer_reset">Reset all bands</string>
+    <string name="equalizer_reset">सभी बैंड रीसेट करें</string>
 
-    <string name="equalizer_balance">Balance</string>
+    <string name="equalizer_balance">संतुलन</string>
 
     <string name="equalizer_balance_left">L</string>
 
     <string name="equalizer_balance_right">R</string>
 
-    <string name="equalizer_balance_footer">Shifts the sound towards one ear by quietening the other.</string>
+    <string name="equalizer_balance_footer">दूसरे कान की आवाज़ धीमी करके ध्वनि को एक कान की ओर ले जाता है।</string>
     <string name="equalizer_bitstream_title">अभी चालू नहीं है</string>
     <string name="equalizer_bitstream_subtitle">यह ट्रैक बिना डीकोड किए आउटपुट पर भेजा जा रहा है</string>
     <string name="equalizer_bitstream_footer">इक्वलाइज़र डीकोड किए गए ऑडियो पर काम करता है। यह ट्रैक बिटस्ट्रीम के रूप में आपके डिवाइस को डीकोड करने के लिए भेजा जाता है, इसलिए यहाँ फ़िल्टर करने के लिए कोई सैंपल नहीं है।</string>
 
-    <string name="system_equalizer">System equalizer</string>
+    <string name="system_equalizer">सिस्टम इक्वलाइज़र</string>
 
-    <string name="system_equalizer_subtitle">Your device\'s own panel</string>
+    <string name="system_equalizer_subtitle">आपके डिवाइस का अपना पैनल</string>
 
-    <string name="system_equalizer_footer">Runs after BitChord\'s, on the whole audio session. Using both applies both.</string>
+    <string name="system_equalizer_footer">BitChord के इक्वलाइज़र के बाद पूरे ऑडियो सेशन पर चलता है। दोनों का उपयोग करने से दोनों लागू होते हैं।</string>
 
-    <string name="eq_preset_flat">Flat</string>
+    <string name="eq_preset_flat">फ़्लैट</string>
 
-    <string name="eq_preset_acoustic">Acoustic</string>
+    <string name="eq_preset_acoustic">एकॉस्टिक</string>
 
-    <string name="eq_preset_bass_boost">Bass boost</string>
+    <string name="eq_preset_bass_boost">बास बूस्ट</string>
 
-    <string name="eq_preset_bass_cut">Bass cut</string>
+    <string name="eq_preset_bass_cut">बास कट</string>
 
-    <string name="eq_preset_vocal">Vocal</string>
+    <string name="eq_preset_vocal">वोकल</string>
 
-    <string name="eq_preset_treble_boost">Treble boost</string>
+    <string name="eq_preset_treble_boost">ट्रेबल बूस्ट</string>
 
-    <string name="eq_preset_treble_cut">Treble cut</string>
+    <string name="eq_preset_treble_cut">ट्रेबल कट</string>
 
-    <string name="eq_preset_loudness">Loudness</string>
+    <string name="eq_preset_loudness">लाउडनेस</string>
 
-    <string name="eq_preset_spoken_word">Spoken word</string>
+    <string name="eq_preset_spoken_word">संवाद / भाषण</string>
 
-    <string name="eq_preset_electronic">Electronic</string>
+    <string name="eq_preset_electronic">इलेक्ट्रॉनिक</string>
 
     <string name="eq_preset_rock">Rock</string>
 
@@ -1247,91 +1247,91 @@
 
     <string name="eq_preset_jazz">Jazz</string>
 
-    <string name="eq_preset_classical">Classical</string>
+    <string name="eq_preset_classical">शास्त्रीय</string>
 
-    <string name="eq_preset_small_speakers">Small speakers</string>
+    <string name="eq_preset_small_speakers">छोटे स्पीकर</string>
 
-    <string name="eq_preset_late_night">Late night</string>
+    <string name="eq_preset_late_night">देर रात</string>
 
-    <string name="eq_preset_custom">Custom</string>
+    <string name="eq_preset_custom">कस्टम</string>
 
-    <string name="translation_language">Translation language</string>
+    <string name="translation_language">अनुवाद भाषा</string>
 
-    <string name="translation_language_description">The language the translate button turns lyrics into.</string>
+    <string name="translation_language_description">वह भाषा जिसमें अनुवाद बटन लिरिक्स को बदलता है।</string>
 
-    <string name="translation_language_app_default">App language</string>
+    <string name="translation_language_app_default">ऐप भाषा</string>
 
-    <string name="translation_language_subtitle">Follows the app language</string>
+    <string name="translation_language_subtitle">ऐप भाषा का पालन करता है</string>
 
-    <string name="search_languages">Search languages</string>
+    <string name="search_languages">भाषाएँ खोजें</string>
 
-    <string name="no_languages_match">No languages match</string>
+    <string name="no_languages_match">कोई भाषा मेल नहीं खाती</string>
 
 
 
-    <string name="audio_pipeline">Audio Pipeline</string>
-    <string name="cast_dialog_title">Cast</string>
-    <string name="cast_dialog_subtitle">Play on a Chromecast or Google Cast speaker</string>
-    <string name="cast_searching">Looking for devices…</string>
-    <string name="cast_searching_hint">Your phone and the receiver need to be on the same Wi-Fi network.</string>
-    <string name="cast_device_connecting">Connecting…</string>
-    <string name="cast_device_connected">Casting</string>
-    <string name="cast_stop">Stop casting</string>
-    <string name="cast_track_unsupported">This track can\'t be cast</string>
-    <string name="cast_connect_failed">Couldn\'t connect to the receiver</string>
+    <string name="audio_pipeline">ऑडियो पाइपलाइन</string>
+    <string name="cast_dialog_title">कास्ट करें</string>
+    <string name="cast_dialog_subtitle">Chromecast या Google Cast स्पीकर पर चलाएँ</string>
+    <string name="cast_searching">डिवाइस खोजे जा रहे हैं…</string>
+    <string name="cast_searching_hint">आपका फ़ोन और रिसीवर एक ही Wi-Fi नेटवर्क पर होने चाहिए।</string>
+    <string name="cast_device_connecting">कनेक्ट हो रहा है…</string>
+    <string name="cast_device_connected">कास्ट हो रहा है</string>
+    <string name="cast_stop">कास्ट करना बंद करें</string>
+    <string name="cast_track_unsupported">यह ट्रैक कास्ट नहीं किया जा सकता</string>
+    <string name="cast_connect_failed">रिसीवर से कनेक्ट नहीं हो सका</string>
     <string name="audio_pipeline_subtitle">डीकोडर से आउटपुट तक लाइव सिग्नल पाथ</string>
 
-    <string name="pipeline_track_info">Track Info</string>
+    <string name="pipeline_track_info">ट्रैक जानकारी</string>
 
-    <string name="pipeline_decoder">Decoder</string>
+    <string name="pipeline_decoder">डीकोडर</string>
 
-    <string name="pipeline_resampler">Resampler</string>
+    <string name="pipeline_resampler">रीसैंपलर</string>
 
     <string name="pipeline_dsp">DSP</string>
 
-    <string name="pipeline_output_device">Output Device</string>
+    <string name="pipeline_output_device">आउटपुट डिवाइस</string>
 
-    <string name="pipeline_source">Source</string>
+    <string name="pipeline_source">स्रोत</string>
 
-    <string name="pipeline_format">Format</string>
+    <string name="pipeline_format">फ़ॉर्मेट</string>
 
-    <string name="pipeline_bit_depth">Bit Depth</string>
+    <string name="pipeline_bit_depth">बिट डेप्थ</string>
 
-    <string name="pipeline_sample_rate">Sample Rate</string>
+    <string name="pipeline_sample_rate">सैंपल रेट</string>
 
-    <string name="pipeline_bitrate">Bitrate</string>
+    <string name="pipeline_bitrate">बिटरेट</string>
 
-    <string name="pipeline_channels">Channels</string>
+    <string name="pipeline_channels">चैनल</string>
 
-    <string name="pipeline_decoder_name">Decoder Name</string>
+    <string name="pipeline_decoder_name">डीकोडर का नाम</string>
 
-    <string name="pipeline_io_rate">I/O Rate</string>
+    <string name="pipeline_io_rate">I/O रेट</string>
 
-    <string name="pipeline_type">Type</string>
+    <string name="pipeline_type">प्रकार</string>
 
-    <string name="pipeline_cutoff">Cutoff</string>
+    <string name="pipeline_cutoff">कटऑफ़</string>
 
-    <string name="pipeline_quality">Quality</string>
+    <string name="pipeline_quality">क्वालिटी</string>
 
-    <string name="pipeline_pcm_format">PCM Format</string>
+    <string name="pipeline_pcm_format">PCM फ़ॉर्मेट</string>
 
-    <string name="pipeline_eq_preset">EQ Preset</string>
+    <string name="pipeline_eq_preset">EQ प्रीसेट</string>
 
-    <string name="pipeline_stereo_expand">Stereo Expand</string>
+    <string name="pipeline_stereo_expand">स्टीरियो विस्तार</string>
 
-    <string name="pipeline_buffers">Buffers</string>
+    <string name="pipeline_buffers">बफ़र</string>
 
-    <string name="pipeline_output_api">Output API</string>
+    <string name="pipeline_output_api">आउटपुट API</string>
 
-    <string name="pipeline_device_name">Device Name</string>
+    <string name="pipeline_device_name">डिवाइस का नाम</string>
 
 
 
-    <string name="shared_link">Shared link</string>
+    <string name="shared_link">शेयर किया गया लिंक</string>
 
-    <string name="song_will_play_next">Song will play next</string>
+    <string name="song_will_play_next">गाना अगला चलेगा</string>
 
-    <string name="song_added_to_queue">Song added to queue</string>
+    <string name="song_added_to_queue">गाना कतार में जोड़ा गया</string>
     <string name="song_added_to_playlist">प्लेलिस्ट में जोड़ा गया</string>
     <string name="song_already_in_playlist">पहले से प्लेलिस्ट में है</string>
     <plurals name="add_to_playlists_count">
@@ -1483,9 +1483,9 @@
     <string name="song_info_unavailable">उपलब्ध नहीं</string>
     <string name="song_info_error">कुछ जानकारी लोड नहीं हो सकी।</string>
     <string name="song_info_retry">फिर से कोशिश करें</string>
-    <string name="no_audio_version">No audio version found for this video</string>
-    <string name="no_video_version">No video version found for this song</string>
-    <string name="version_switch_in_party">Everyone in Listen Together hears the same version</string>
+    <string name="no_audio_version">इस वीडियो के लिए कोई ऑडियो वर्शन नहीं मिला</string>
+    <string name="no_video_version">इस गाने के लिए कोई वीडियो वर्शन नहीं मिला</string>
+    <string name="version_switch_in_party">साथ में सुनें में सभी एक ही वर्शन सुनते हैं</string>
     <string name="opened_file">खोली गई फ़ाइल</string>
     <string name="folders">फ़ोल्डर</string>
     <string name="folder">फ़ोल्डर</string>
@@ -1774,4 +1774,20 @@
     <string name="connect_footer">यह उसी Wi-Fi या Ethernet नेटवर्क पर, इस फ़ोन के हॉटस्पॉट पर और USB टेदरिंग से काम करता है। पेयर किया गया PC रीस्टार्ट या IP पता बदलने के बाद भी अपने-आप दोबारा कनेक्ट हो जाता है।</string>
     <string name="connect_download_pc">PC के लिए BitChord डाउनलोड करें</string>
     <string name="connect_download_pc_subtitle">डेस्कटॉप ऐप, GitHub पर मुफ़्त</string>
+    <string name="spotify_import_language_preference">भाषा प्राथमिकता</string>
+    <string name="spotify_import_language_hint">जैसे पंजाबी, मराठी, कोरियाई…</string>
+    <string name="audio_quality_low_detail">~64 kbps · सबसे छोटा डाउनलोड</string>
+    <string name="audio_quality_medium_detail">उपलब्ध सर्वश्रेष्ठ · ~171 kbps Opus</string>
+    <string name="audio_quality_high_detail">JioSaavn 320kbps तक, YouTube विकल्प के साथ</string>
+    <string name="audio_quality_lossless_detail">आपके ऐडऑन + JioSaavn, जहाँ उपलब्ध हो वहाँ बिट-एग्ज़ैक्ट</string>
+    <string name="download_quality_standard_detail">~128 kbps Opus · डिवाइस पर ज़्यादा गाने आते हैं</string>
+    <string name="download_quality_high_detail">उपलब्ध सर्वश्रेष्ठ ऑडियो; स्रोत क्वालिटी पहले</string>
+    <string name="download_quality_lossless_detail">स्रोत में हो तो बिट-एग्ज़ैक्ट, वरना सर्वश्रेष्ठ Opus</string>
+    <string name="output_pcm_16_bit">16-बिट PCM</string>
+    <string name="output_pcm_32_bit_float">32-बिट फ़्लोट</string>
+    <string name="playlist_privacy_private">निजी</string>
+    <string name="playlist_privacy_unlisted">असूचीबद्ध</string>
+    <string name="playlist_privacy_public">सार्वजनिक</string>
+    <string name="spotify_import_no_preference">कोई प्राथमिकता नहीं</string>
+    <string name="spotify_import_manual_other">मैनुअल / अन्य</string>
 </resources>

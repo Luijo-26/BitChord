@@ -221,8 +221,8 @@
     <string name="skip_silence">Omitir silencios</string>
     <string name="skip_silence_subtitle">Recorta pausas de más de un segundo</string>
     <string name="skip_silence_float_subtitle">No disponible con salida float de 32 bits</string>
-    <string name="smart_track_buffering">Smart track buffering</string>
-    <string name="smart_track_buffering_subtitle">Stores the full track temporarily to prevent playback interruptions. Uses extra storage and data</string>
+    <string name="smart_track_buffering">Almacenamiento en búfer inteligente</string>
+    <string name="smart_track_buffering_subtitle">Guarda la pista completa temporalmente para evitar interrupciones. Usa más almacenamiento y datos</string>
     <string name="equalizer">Ecualizador</string>
     <string name="equalizer_subtitle">El panel de audio del sistema</string>
     <string name="show_nerd_stats">Mostrar datos técnicos</string>
@@ -1088,7 +1088,7 @@
     <string name="playlist_action">Lista de reproducción</string>
 
 
-    <string name="lyrics_offset">Lyrics offset</string>
+    <string name="lyrics_offset">Desfase de la letra</string>
 
 
 
@@ -1124,57 +1124,57 @@
 
     <string name="auto_unavailable_subtitle">Vuelve a abrir la carpeta e inténtalo de nuevo</string>
 
-    <string name="settings_search_hint">Search settings</string>
+    <string name="settings_search_hint">Buscar en Ajustes</string>
 
-    <string name="settings_search_empty">No settings match “%1$s”</string>
+    <string name="settings_search_empty">Ningún ajuste coincide con “%1$s”</string>
 
 
-    <string name="content_preferences">Content Preferences</string>
-    <string name="hide_recents">Hide Recents</string>
-    <string name="hide_home_videos">Hide videos from Home</string>
-    <string name="hide_home_videos_subtitle">Shelves of only videos go too. Search, artists and playlists still show them</string>
-    <string name="hide_top_picks">Hide Top Picks for You</string>
+    <string name="content_preferences">Preferencias de contenido</string>
+    <string name="hide_recents">Ocultar Recientes</string>
+    <string name="hide_home_videos">Ocultar vídeos de Inicio</string>
+    <string name="hide_home_videos_subtitle">También oculta las secciones que solo tienen vídeos. Seguirán apareciendo en Buscar, artistas y playlists</string>
+    <string name="hide_top_picks">Ocultar Selección para ti</string>
     <string name="speed_dial">Marcación rápida</string>
     <string name="speed_dial_subtitle">Muestra «Escuchar de nuevo» de YouTube como cuadrícula al principio de Inicio</string>
-    <string name="hide_home_chips">Hide Category Chips</string>
-    <string name="hide_home_moods">Hide Find Your Mood</string>
+    <string name="hide_home_chips">Ocultar chips de categorías</string>
+    <string name="hide_home_moods">Ocultar Encuentra tu estado de ánimo</string>
     <string name="customize_home">Personalizar Inicio</string>
     <string name="customize_home_subtitle">Muestra, oculta y reordena secciones</string>
     <string name="home_section_top_picks">Lo mejor para ti</string>
-    <string name="square_video_thumbnails">Square video thumbnails</string>
-    <string name="square_video_thumbnails_subtitle">Show music videos as squares everywhere, including the player</string>
-    <string name="prefer_music_only">Replace music videos with tracks</string>
-    <string name="prefer_music_only_subtitle">Play the audio track instead of the video. Installed addons are tried first, then the YouTube Music audio version; the next queue track is prepared ahead of time.</string>
+    <string name="square_video_thumbnails">Miniaturas de vídeo cuadradas</string>
+    <string name="square_video_thumbnails_subtitle">Muestra los vídeos musicales en formato cuadrado en todas partes, incluido el reproductor</string>
+    <string name="prefer_music_only">Reemplazar vídeos musicales por pistas</string>
+    <string name="prefer_music_only_subtitle">Reproduce la pista de audio en lugar del vídeo. Primero se prueban los addons instalados y luego la versión de audio de YouTube Music; la siguiente canción de la cola se prepara por adelantado.</string>
     <string name="smart_version_alignment">Alineación de audio inteligente</string>
     <string name="smart_version_alignment_subtitle">Analiza las formas de onda para encontrar el momento exacto de reproducción correspondiente</string>
 
-    <string name="equalizer_footer">Shapes the sound inside BitChord, before it reaches the system.</string>
+    <string name="equalizer_footer">Ajusta el sonido dentro de BitChord antes de que llegue al sistema.</string>
 
-    <string name="equalizer_dynamic">Dynamic</string>
+    <string name="equalizer_dynamic">Dinámico</string>
 
     <string name="equalizer_manual">Manual</string>
 
-    <string name="equalizer_tone">Tone</string>
+    <string name="equalizer_tone">Tono</string>
 
-    <string name="equalizer_tilt">Tilt</string>
+    <string name="equalizer_tilt">Inclinación</string>
 
-    <string name="equalizer_contour">Contour</string>
+    <string name="equalizer_contour">Contorno</string>
 
-    <string name="equalizer_broad">Broad</string>
+    <string name="equalizer_broad">Amplio</string>
 
-    <string name="equalizer_focused">Focused</string>
+    <string name="equalizer_focused">Preciso</string>
 
-    <string name="equalizer_broad_footer">Drag left for a warmer sound and right for a brighter one; down scoops the middle, up brings it forward. Broad moves wide stretches of the spectrum at once.</string>
+    <string name="equalizer_broad_footer">Arrastra a la izquierda para un sonido más cálido y a la derecha para uno más brillante; hacia abajo atenúa los medios y hacia arriba los realza. Amplio modifica zonas extensas del espectro a la vez.</string>
 
-    <string name="equalizer_focused_footer">Drag left for a warmer sound and right for a brighter one; down scoops the middle, up brings it forward. Focused works on narrower stretches, so it changes less around what it moves.</string>
+    <string name="equalizer_focused_footer">Arrastra a la izquierda para un sonido más cálido y a la derecha para uno más brillante; hacia abajo atenúa los medios y hacia arriba los realza. Preciso actúa sobre zonas más estrechas, afectando menos a las frecuencias cercanas.</string>
 
-    <string name="equalizer_preset">Preset</string>
+    <string name="equalizer_preset">Preajuste</string>
 
-    <string name="equalizer_bands">Bands</string>
+    <string name="equalizer_bands">Bandas</string>
 
-    <string name="equalizer_bands_footer">Moving a band leaves the preset behind and the curve becomes your own.</string>
+    <string name="equalizer_bands_footer">Al mover una banda, se abandona el preajuste y la curva pasa a ser tuya.</string>
 
-    <string name="equalizer_reset">Reset all bands</string>
+    <string name="equalizer_reset">Restablecer todas las bandas</string>
 
     <string name="equalizer_balance">Balance</string>
 
@@ -1182,36 +1182,36 @@
 
     <string name="equalizer_balance_right">R</string>
 
-    <string name="equalizer_balance_footer">Shifts the sound towards one ear by quietening the other.</string>
+    <string name="equalizer_balance_footer">Desplaza el sonido hacia un oído bajando el volumen del otro.</string>
     <string name="equalizer_bitstream_title">No está activo ahora</string>
     <string name="equalizer_bitstream_subtitle">Esta pista se envía a la salida sin decodificar</string>
     <string name="equalizer_bitstream_footer">El ecualizador trabaja con audio decodificado. Esta pista pasa como bitstream para que tu dispositivo la decodifique, así que aquí no hay muestras que filtrar.</string>
 
-    <string name="system_equalizer">System equalizer</string>
+    <string name="system_equalizer">Ecualizador del sistema</string>
 
-    <string name="system_equalizer_subtitle">Your device\'s own panel</string>
+    <string name="system_equalizer_subtitle">El panel propio de tu dispositivo</string>
 
-    <string name="system_equalizer_footer">Runs after BitChord\'s, on the whole audio session. Using both applies both.</string>
+    <string name="system_equalizer_footer">Se ejecuta después del de BitChord en toda la sesión de audio. Si usas ambos, se aplican los dos.</string>
 
-    <string name="eq_preset_flat">Flat</string>
+    <string name="eq_preset_flat">Plano</string>
 
-    <string name="eq_preset_acoustic">Acoustic</string>
+    <string name="eq_preset_acoustic">Acústico</string>
 
-    <string name="eq_preset_bass_boost">Bass boost</string>
+    <string name="eq_preset_bass_boost">Realce de graves</string>
 
-    <string name="eq_preset_bass_cut">Bass cut</string>
+    <string name="eq_preset_bass_cut">Reducción de graves</string>
 
     <string name="eq_preset_vocal">Vocal</string>
 
-    <string name="eq_preset_treble_boost">Treble boost</string>
+    <string name="eq_preset_treble_boost">Realce de agudos</string>
 
-    <string name="eq_preset_treble_cut">Treble cut</string>
+    <string name="eq_preset_treble_cut">Reducción de agudos</string>
 
-    <string name="eq_preset_loudness">Loudness</string>
+    <string name="eq_preset_loudness">Sonoridad</string>
 
-    <string name="eq_preset_spoken_word">Spoken word</string>
+    <string name="eq_preset_spoken_word">Voz hablada</string>
 
-    <string name="eq_preset_electronic">Electronic</string>
+    <string name="eq_preset_electronic">Electrónica</string>
 
     <string name="eq_preset_rock">Rock</string>
 
@@ -1219,91 +1219,91 @@
 
     <string name="eq_preset_jazz">Jazz</string>
 
-    <string name="eq_preset_classical">Classical</string>
+    <string name="eq_preset_classical">Clásica</string>
 
-    <string name="eq_preset_small_speakers">Small speakers</string>
+    <string name="eq_preset_small_speakers">Altavoces pequeños</string>
 
-    <string name="eq_preset_late_night">Late night</string>
+    <string name="eq_preset_late_night">Noche</string>
 
-    <string name="eq_preset_custom">Custom</string>
+    <string name="eq_preset_custom">Personalizado</string>
 
-    <string name="translation_language">Translation language</string>
+    <string name="translation_language">Idioma de traducción</string>
 
-    <string name="translation_language_description">The language the translate button turns lyrics into.</string>
+    <string name="translation_language_description">El idioma al que el botón de traducir convierte la letra.</string>
 
-    <string name="translation_language_app_default">App language</string>
+    <string name="translation_language_app_default">Idioma de la app</string>
 
-    <string name="translation_language_subtitle">Follows the app language</string>
+    <string name="translation_language_subtitle">Sigue el idioma de la app</string>
 
-    <string name="search_languages">Search languages</string>
+    <string name="search_languages">Buscar idiomas</string>
 
-    <string name="no_languages_match">No languages match</string>
+    <string name="no_languages_match">Ningún idioma coincide</string>
 
 
 
-    <string name="audio_pipeline">Audio Pipeline</string>
-    <string name="cast_dialog_title">Cast</string>
-    <string name="cast_dialog_subtitle">Play on a Chromecast or Google Cast speaker</string>
-    <string name="cast_searching">Looking for devices…</string>
-    <string name="cast_searching_hint">Your phone and the receiver need to be on the same Wi-Fi network.</string>
-    <string name="cast_device_connecting">Connecting…</string>
-    <string name="cast_device_connected">Casting</string>
-    <string name="cast_stop">Stop casting</string>
-    <string name="cast_track_unsupported">This track can\'t be cast</string>
-    <string name="cast_connect_failed">Couldn\'t connect to the receiver</string>
+    <string name="audio_pipeline">Cadena de audio</string>
+    <string name="cast_dialog_title">Transmitir</string>
+    <string name="cast_dialog_subtitle">Reproduce en un Chromecast o altavoz Google Cast</string>
+    <string name="cast_searching">Buscando dispositivos…</string>
+    <string name="cast_searching_hint">Tu teléfono y el receptor deben estar en la misma red Wi-Fi.</string>
+    <string name="cast_device_connecting">Conectando…</string>
+    <string name="cast_device_connected">Transmitiendo</string>
+    <string name="cast_stop">Dejar de transmitir</string>
+    <string name="cast_track_unsupported">Esta pista no se puede transmitir</string>
+    <string name="cast_connect_failed">No se pudo conectar al receptor</string>
     <string name="audio_pipeline_subtitle">Ruta de la señal en vivo, del decodificador a la salida</string>
 
-    <string name="pipeline_track_info">Track Info</string>
+    <string name="pipeline_track_info">Info de la pista</string>
 
-    <string name="pipeline_decoder">Decoder</string>
+    <string name="pipeline_decoder">Decodificador</string>
 
-    <string name="pipeline_resampler">Resampler</string>
+    <string name="pipeline_resampler">Remuestreador</string>
 
     <string name="pipeline_dsp">DSP</string>
 
-    <string name="pipeline_output_device">Output Device</string>
+    <string name="pipeline_output_device">Dispositivo de salida</string>
 
-    <string name="pipeline_source">Source</string>
+    <string name="pipeline_source">Fuente</string>
 
-    <string name="pipeline_format">Format</string>
+    <string name="pipeline_format">Formato</string>
 
-    <string name="pipeline_bit_depth">Bit Depth</string>
+    <string name="pipeline_bit_depth">Profundidad de bits</string>
 
-    <string name="pipeline_sample_rate">Sample Rate</string>
+    <string name="pipeline_sample_rate">Frecuencia de muestreo</string>
 
-    <string name="pipeline_bitrate">Bitrate</string>
+    <string name="pipeline_bitrate">Tasa de bits</string>
 
-    <string name="pipeline_channels">Channels</string>
+    <string name="pipeline_channels">Canales</string>
 
-    <string name="pipeline_decoder_name">Decoder Name</string>
+    <string name="pipeline_decoder_name">Nombre del decodificador</string>
 
-    <string name="pipeline_io_rate">I/O Rate</string>
+    <string name="pipeline_io_rate">Frecuencia E/S</string>
 
-    <string name="pipeline_type">Type</string>
+    <string name="pipeline_type">Tipo</string>
 
-    <string name="pipeline_cutoff">Cutoff</string>
+    <string name="pipeline_cutoff">Corte</string>
 
-    <string name="pipeline_quality">Quality</string>
+    <string name="pipeline_quality">Calidad</string>
 
-    <string name="pipeline_pcm_format">PCM Format</string>
+    <string name="pipeline_pcm_format">Formato PCM</string>
 
-    <string name="pipeline_eq_preset">EQ Preset</string>
+    <string name="pipeline_eq_preset">Preajuste EQ</string>
 
-    <string name="pipeline_stereo_expand">Stereo Expand</string>
+    <string name="pipeline_stereo_expand">Expansión estéreo</string>
 
-    <string name="pipeline_buffers">Buffers</string>
+    <string name="pipeline_buffers">Búferes</string>
 
-    <string name="pipeline_output_api">Output API</string>
+    <string name="pipeline_output_api">API de salida</string>
 
-    <string name="pipeline_device_name">Device Name</string>
+    <string name="pipeline_device_name">Nombre del dispositivo</string>
 
 
 
-    <string name="shared_link">Shared link</string>
+    <string name="shared_link">Enlace compartido</string>
 
-    <string name="song_will_play_next">Song will play next</string>
+    <string name="song_will_play_next">La canción se reproducirá a continuación</string>
 
-    <string name="song_added_to_queue">Song added to queue</string>
+    <string name="song_added_to_queue">Canción agregada a la cola</string>
     <string name="song_added_to_playlist">Agregada a la playlist</string>
     <string name="song_already_in_playlist">Ya está en la playlist</string>
     <plurals name="add_to_playlists_count">
@@ -1455,9 +1455,9 @@
     <string name="song_info_unavailable">No disponible</string>
     <string name="song_info_error">No se pudo cargar parte de la información.</string>
     <string name="song_info_retry">Reintentar</string>
-    <string name="no_audio_version">No audio version found for this video</string>
-    <string name="no_video_version">No video version found for this song</string>
-    <string name="version_switch_in_party">Everyone in Listen Together hears the same version</string>
+    <string name="no_audio_version">No se encontró una versión de audio para este vídeo</string>
+    <string name="no_video_version">No se encontró una versión de vídeo para esta canción</string>
+    <string name="version_switch_in_party">Todos en Escuchar juntos escuchan la misma versión</string>
     <string name="opened_file">Archivo abierto</string>
     <string name="folders">Carpetas</string>
     <string name="folder">Carpeta</string>
@@ -1751,4 +1751,20 @@
     <string name="connect_footer">Funciona en la misma red Wi-Fi o Ethernet, en el punto de acceso de este teléfono y mediante anclaje por USB. Un PC vinculado se vuelve a conectar solo, incluso tras reiniciarse o cambiar de dirección IP.</string>
     <string name="connect_download_pc">Descargar BitChord para PC</string>
     <string name="connect_download_pc_subtitle">La app de escritorio, gratis en GitHub</string>
+    <string name="spotify_import_language_preference">Idioma preferido</string>
+    <string name="spotify_import_language_hint">p. ej., punyabí, maratí, coreano…</string>
+    <string name="audio_quality_low_detail">~64 kbps · menor tamaño de descarga</string>
+    <string name="audio_quality_medium_detail">Mejor disponible · ~171 kbps Opus</string>
+    <string name="audio_quality_high_detail">JioSaavn hasta 320 kbps, respaldo de YouTube</string>
+    <string name="audio_quality_lossless_detail">Tus addons + JioSaavn, bit a bit exacto cuando esté disponible</string>
+    <string name="download_quality_standard_detail">~128 kbps Opus · caben más canciones en el dispositivo</string>
+    <string name="download_quality_high_detail">Mejor audio disponible; prioridad a la calidad de origen</string>
+    <string name="download_quality_lossless_detail">Bit a bit exacto si una fuente lo ofrece; si no, el mejor Opus</string>
+    <string name="output_pcm_16_bit">PCM de 16 bits</string>
+    <string name="output_pcm_32_bit_float">Flotante de 32 bits</string>
+    <string name="playlist_privacy_private">Privada</string>
+    <string name="playlist_privacy_unlisted">No listada</string>
+    <string name="playlist_privacy_public">Pública</string>
+    <string name="spotify_import_no_preference">Sin preferencia</string>
+    <string name="spotify_import_manual_other">Manual / Otro</string>
 </resources>
