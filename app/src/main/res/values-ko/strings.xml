@@ -269,8 +269,8 @@
     <string name="skip_silence">무음 건너뛰기</string>
     <string name="skip_silence_subtitle">1초를 초과하는 무음 구간 건너뛰기</string>
     <string name="skip_silence_float_subtitle">32비트 부동소수점 출력에서는 이용 불가</string>
-    <string name="smart_track_buffering">Smart track buffering</string>
-    <string name="smart_track_buffering_subtitle">Stores the full track temporarily to prevent playback interruptions. Uses extra storage and data</string>
+    <string name="smart_track_buffering">스마트 트랙 버퍼링</string>
+    <string name="smart_track_buffering_subtitle">재생 중단을 방지하기 위해 트랙 전체를 임시로 저장합니다. 추가 저장 공간과 데이터를 사용합니다</string>
     <string name="content_preferences">콘텐츠 설정</string>
     <string name="hide_recents">최근 항목 숨기기</string>
     <string name="hide_home_videos">홈에서 동영상 숨기기</string>
@@ -1621,4 +1621,20 @@
     <string name="connect_footer">같은 Wi-Fi 또는 이더넷 네트워크, 이 휴대전화의 핫스팟, USB 테더링에서 작동합니다. 페어링한 PC는 다시 시작하거나 IP 주소가 바뀌어도 자동으로 다시 연결됩니다.</string>
     <string name="connect_download_pc">PC용 BitChord 다운로드</string>
     <string name="connect_download_pc_subtitle">데스크톱 앱, GitHub에서 무료</string>
+    <string name="spotify_import_language_preference">선호 언어</string>
+    <string name="spotify_import_language_hint">예: 펀자브어, 마라티어, 한국어…</string>
+    <string name="audio_quality_low_detail">~64 kbps · 최소 용량 다운로드</string>
+    <string name="audio_quality_medium_detail">사용 가능한 최고 음질 · ~171 kbps Opus</string>
+    <string name="audio_quality_high_detail">JioSaavn 최대 320kbps, YouTube 대체</string>
+    <string name="audio_quality_lossless_detail">내 애드온 + JioSaavn, 지원 시 비트 일치</string>
+    <string name="download_quality_standard_detail">~128 kbps Opus · 기기에 더 많은 곡 저장</string>
+    <string name="download_quality_high_detail">제공되는 최고 음질; 원본 품질 우선</string>
+    <string name="download_quality_lossless_detail">원본이 있으면 비트 일치, 없으면 최고 Opus</string>
+    <string name="output_pcm_16_bit">16비트 PCM</string>
+    <string name="output_pcm_32_bit_float">32비트 부동소수점</string>
+    <string name="playlist_privacy_private">비공개</string>
+    <string name="playlist_privacy_unlisted">일부 공개</string>
+    <string name="playlist_privacy_public">공개</string>
+    <string name="spotify_import_no_preference">선호 없음</string>
+    <string name="spotify_import_manual_other">수동 / 기타</string>
 </resources>

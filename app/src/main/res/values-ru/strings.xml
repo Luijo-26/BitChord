@@ -219,8 +219,8 @@
     <string name="skip_silence">Пропускать тишину</string>
     <string name="skip_silence_subtitle">Обрезает паузы длиннее секунды</string>
     <string name="skip_silence_float_subtitle">Недоступно при 32-битном выводе с плавающей точкой</string>
-    <string name="smart_track_buffering">Smart track buffering</string>
-    <string name="smart_track_buffering_subtitle">Stores the full track temporarily to prevent playback interruptions. Uses extra storage and data</string>
+    <string name="smart_track_buffering">Умная буферизация треков</string>
+    <string name="smart_track_buffering_subtitle">Временно сохраняет весь трек, чтобы избежать прерываний. Расходует дополнительную память и трафик</string>
     <string name="equalizer">Эквалайзер</string>
     <string name="equalizer_subtitle">Системная панель вашего устройства</string>
     <string name="show_nerd_stats">Показывать техническую статистику</string>
@@ -1144,7 +1144,7 @@
     <string name="use_this_profile">Использовать этот профиль</string>
 
 
-    <string name="lyrics_offset">Lyrics offset</string>
+    <string name="lyrics_offset">Смещение текста</string>
 
 
 
@@ -1180,94 +1180,94 @@
 
     <string name="auto_unavailable_subtitle">Откройте папку снова и повторите попытку</string>
 
-    <string name="settings_search_hint">Search settings</string>
+    <string name="settings_search_hint">Поиск по настройкам</string>
 
-    <string name="settings_search_empty">No settings match “%1$s”</string>
+    <string name="settings_search_empty">Нет настроек по запросу «%1$s»</string>
 
 
-    <string name="content_preferences">Content Preferences</string>
-    <string name="hide_recents">Hide Recents</string>
-    <string name="hide_home_videos">Hide videos from Home</string>
-    <string name="hide_home_videos_subtitle">Shelves of only videos go too. Search, artists and playlists still show them</string>
-    <string name="hide_top_picks">Hide Top Picks for You</string>
+    <string name="content_preferences">Настройки контента</string>
+    <string name="hide_recents">Скрыть «Недавние»</string>
+    <string name="hide_home_videos">Скрыть видео на главной</string>
+    <string name="hide_home_videos_subtitle">Подборки только из видео тоже скроются. В поиске, у исполнителей и в плейлистах они останутся</string>
+    <string name="hide_top_picks">Скрыть «Лучшее для вас»</string>
     <string name="speed_dial">Быстрый набор</string>
     <string name="speed_dial_subtitle">Показывать «Слушать снова» из YouTube сеткой вверху главной</string>
-    <string name="hide_home_chips">Hide Category Chips</string>
-    <string name="hide_home_moods">Hide Find Your Mood</string>
+    <string name="hide_home_chips">Скрыть фильтры категорий</string>
+    <string name="hide_home_moods">Скрыть «Найдите своё настроение»</string>
     <string name="customize_home">Настроить главную</string>
     <string name="customize_home_subtitle">Показывать, скрывать и менять порядок разделов</string>
     <string name="home_section_top_picks">Лучшее для вас</string>
-    <string name="square_video_thumbnails">Square video thumbnails</string>
-    <string name="square_video_thumbnails_subtitle">Show music videos as squares everywhere, including the player</string>
-    <string name="prefer_music_only">Replace music videos with tracks</string>
-    <string name="prefer_music_only_subtitle">Play the audio track instead of the video. Installed addons are tried first, then the YouTube Music audio version; the next queue track is prepared ahead of time.</string>
+    <string name="square_video_thumbnails">Квадратные обложки видео</string>
+    <string name="square_video_thumbnails_subtitle">Показывать клипы квадратными везде, включая плеер</string>
+    <string name="prefer_music_only">Заменять клипы треками</string>
+    <string name="prefer_music_only_subtitle">Воспроизводить аудиодорожку вместо клипа. Сначала пробуются установленные аддоны, затем аудиоверсия YouTube Music; следующий трек в очереди готовится заранее.</string>
     <string name="smart_version_alignment">Умное выравнивание аудио</string>
     <string name="smart_version_alignment_subtitle">Анализирует звуковые волны, чтобы найти точно соответствующий момент воспроизведения</string>
 
-    <string name="equalizer_footer">Shapes the sound inside BitChord, before it reaches the system.</string>
+    <string name="equalizer_footer">Формирует звук внутри BitChord до того, как он попадёт в систему.</string>
 
-    <string name="equalizer_dynamic">Dynamic</string>
+    <string name="equalizer_dynamic">Динамический</string>
 
-    <string name="equalizer_manual">Manual</string>
+    <string name="equalizer_manual">Ручной</string>
 
-    <string name="equalizer_tone">Tone</string>
+    <string name="equalizer_tone">Тембр</string>
 
-    <string name="equalizer_tilt">Tilt</string>
+    <string name="equalizer_tilt">Наклон</string>
 
-    <string name="equalizer_contour">Contour</string>
+    <string name="equalizer_contour">Контур</string>
 
-    <string name="equalizer_broad">Broad</string>
+    <string name="equalizer_broad">Широкий</string>
 
-    <string name="equalizer_focused">Focused</string>
+    <string name="equalizer_focused">Точный</string>
 
-    <string name="equalizer_broad_footer">Drag left for a warmer sound and right for a brighter one; down scoops the middle, up brings it forward. Broad moves wide stretches of the spectrum at once.</string>
+    <string name="equalizer_broad_footer">Перетаскивайте влево для более тёплого звука и вправо для более яркого; вниз — ослабить середину, вверх — выделить её. «Широкий» затрагивает сразу большие участки спектра.</string>
 
-    <string name="equalizer_focused_footer">Drag left for a warmer sound and right for a brighter one; down scoops the middle, up brings it forward. Focused works on narrower stretches, so it changes less around what it moves.</string>
+    <string name="equalizer_focused_footer">Перетаскивайте влево для более тёплого звука и вправо для более яркого; вниз — ослабить середину, вверх — выделить её. «Точный» работает с более узкими участками и меньше меняет соседние частоты.</string>
 
-    <string name="equalizer_preset">Preset</string>
+    <string name="equalizer_preset">Пресет</string>
 
-    <string name="equalizer_bands">Bands</string>
+    <string name="equalizer_bands">Полосы</string>
 
-    <string name="equalizer_bands_footer">Moving a band leaves the preset behind and the curve becomes your own.</string>
+    <string name="equalizer_bands_footer">Если сдвинуть любую полосу, пресет отключится и кривая станет вашей собственной.</string>
 
-    <string name="equalizer_reset">Reset all bands</string>
+    <string name="equalizer_reset">Сбросить все полосы</string>
 
-    <string name="equalizer_balance">Balance</string>
+    <string name="equalizer_balance">Баланс</string>
 
     <string name="equalizer_balance_left">L</string>
 
     <string name="equalizer_balance_right">R</string>
 
-    <string name="equalizer_balance_footer">Shifts the sound towards one ear by quietening the other.</string>
+    <string name="equalizer_balance_footer">Смещает звук к одному уху, приглушая другое.</string>
     <string name="equalizer_bitstream_title">Сейчас не работает</string>
     <string name="equalizer_bitstream_subtitle">Этот трек передаётся на выход без декодирования</string>
     <string name="equalizer_bitstream_footer">Эквалайзер работает с декодированным звуком. Этот трек передаётся битстримом, и декодирует его ваше устройство, поэтому здесь нет сэмплов для обработки.</string>
 
-    <string name="system_equalizer">System equalizer</string>
+    <string name="system_equalizer">Системный эквалайзер</string>
 
-    <string name="system_equalizer_subtitle">Your device\'s own panel</string>
+    <string name="system_equalizer_subtitle">Собственная панель вашего устройства</string>
 
-    <string name="system_equalizer_footer">Runs after BitChord\'s, on the whole audio session. Using both applies both.</string>
+    <string name="system_equalizer_footer">Работает после эквалайзера BitChord для всей аудиосессии. Если включены оба, применяются оба.</string>
 
-    <string name="eq_preset_flat">Flat</string>
+    <string name="eq_preset_flat">Ровный</string>
 
-    <string name="eq_preset_acoustic">Acoustic</string>
+    <string name="eq_preset_acoustic">Акустика</string>
 
-    <string name="eq_preset_bass_boost">Bass boost</string>
+    <string name="eq_preset_bass_boost">Усиление басов</string>
 
-    <string name="eq_preset_bass_cut">Bass cut</string>
+    <string name="eq_preset_bass_cut">Ослабление басов</string>
 
-    <string name="eq_preset_vocal">Vocal</string>
+    <string name="eq_preset_vocal">Вокал</string>
 
-    <string name="eq_preset_treble_boost">Treble boost</string>
+    <string name="eq_preset_treble_boost">Усиление высоких</string>
 
-    <string name="eq_preset_treble_cut">Treble cut</string>
+    <string name="eq_preset_treble_cut">Ослабление высоких</string>
 
-    <string name="eq_preset_loudness">Loudness</string>
+    <string name="eq_preset_loudness">Тонкомпенсация</string>
 
-    <string name="eq_preset_spoken_word">Spoken word</string>
+    <string name="eq_preset_spoken_word">Речь</string>
 
-    <string name="eq_preset_electronic">Electronic</string>
+    <string name="eq_preset_electronic">Электроника</string>
 
     <string name="eq_preset_rock">Rock</string>
 
@@ -1275,91 +1275,91 @@
 
     <string name="eq_preset_jazz">Jazz</string>
 
-    <string name="eq_preset_classical">Classical</string>
+    <string name="eq_preset_classical">Классика</string>
 
-    <string name="eq_preset_small_speakers">Small speakers</string>
+    <string name="eq_preset_small_speakers">Малые динамики</string>
 
-    <string name="eq_preset_late_night">Late night</string>
+    <string name="eq_preset_late_night">Поздний вечер</string>
 
-    <string name="eq_preset_custom">Custom</string>
+    <string name="eq_preset_custom">Свой</string>
 
-    <string name="translation_language">Translation language</string>
+    <string name="translation_language">Язык перевода</string>
 
-    <string name="translation_language_description">The language the translate button turns lyrics into.</string>
+    <string name="translation_language_description">Язык, на который кнопка перевода переводит текст песни.</string>
 
-    <string name="translation_language_app_default">App language</string>
+    <string name="translation_language_app_default">Язык приложения</string>
 
-    <string name="translation_language_subtitle">Follows the app language</string>
+    <string name="translation_language_subtitle">Как в приложении</string>
 
-    <string name="search_languages">Search languages</string>
+    <string name="search_languages">Поиск языков</string>
 
-    <string name="no_languages_match">No languages match</string>
+    <string name="no_languages_match">Нет подходящих языков</string>
 
 
 
-    <string name="audio_pipeline">Audio Pipeline</string>
-    <string name="cast_dialog_title">Cast</string>
-    <string name="cast_dialog_subtitle">Play on a Chromecast or Google Cast speaker</string>
-    <string name="cast_searching">Looking for devices…</string>
-    <string name="cast_searching_hint">Your phone and the receiver need to be on the same Wi-Fi network.</string>
-    <string name="cast_device_connecting">Connecting…</string>
-    <string name="cast_device_connected">Casting</string>
-    <string name="cast_stop">Stop casting</string>
-    <string name="cast_track_unsupported">This track can\'t be cast</string>
-    <string name="cast_connect_failed">Couldn\'t connect to the receiver</string>
+    <string name="audio_pipeline">Аудиотракт</string>
+    <string name="cast_dialog_title">Трансляция</string>
+    <string name="cast_dialog_subtitle">Воспроизведение на Chromecast или колонке Google Cast</string>
+    <string name="cast_searching">Поиск устройств…</string>
+    <string name="cast_searching_hint">Телефон и приёмник должны быть в одной сети Wi-Fi.</string>
+    <string name="cast_device_connecting">Подключение…</string>
+    <string name="cast_device_connected">Трансляция</string>
+    <string name="cast_stop">Остановить трансляцию</string>
+    <string name="cast_track_unsupported">Этот трек нельзя транслировать</string>
+    <string name="cast_connect_failed">Не удалось подключиться к приёмнику</string>
     <string name="audio_pipeline_subtitle">Путь сигнала в реальном времени, от декодера до выхода</string>
 
-    <string name="pipeline_track_info">Track Info</string>
+    <string name="pipeline_track_info">О треке</string>
 
-    <string name="pipeline_decoder">Decoder</string>
+    <string name="pipeline_decoder">Декодер</string>
 
-    <string name="pipeline_resampler">Resampler</string>
+    <string name="pipeline_resampler">Ресемплер</string>
 
     <string name="pipeline_dsp">DSP</string>
 
-    <string name="pipeline_output_device">Output Device</string>
+    <string name="pipeline_output_device">Устройство вывода</string>
 
-    <string name="pipeline_source">Source</string>
+    <string name="pipeline_source">Источник</string>
 
-    <string name="pipeline_format">Format</string>
+    <string name="pipeline_format">Формат</string>
 
-    <string name="pipeline_bit_depth">Bit Depth</string>
+    <string name="pipeline_bit_depth">Разрядность</string>
 
-    <string name="pipeline_sample_rate">Sample Rate</string>
+    <string name="pipeline_sample_rate">Частота дискретизации</string>
 
-    <string name="pipeline_bitrate">Bitrate</string>
+    <string name="pipeline_bitrate">Битрейт</string>
 
-    <string name="pipeline_channels">Channels</string>
+    <string name="pipeline_channels">Каналы</string>
 
-    <string name="pipeline_decoder_name">Decoder Name</string>
+    <string name="pipeline_decoder_name">Имя декодера</string>
 
-    <string name="pipeline_io_rate">I/O Rate</string>
+    <string name="pipeline_io_rate">Частота вх./вых.</string>
 
-    <string name="pipeline_type">Type</string>
+    <string name="pipeline_type">Тип</string>
 
-    <string name="pipeline_cutoff">Cutoff</string>
+    <string name="pipeline_cutoff">Частота среза</string>
 
-    <string name="pipeline_quality">Quality</string>
+    <string name="pipeline_quality">Качество</string>
 
-    <string name="pipeline_pcm_format">PCM Format</string>
+    <string name="pipeline_pcm_format">Формат PCM</string>
 
-    <string name="pipeline_eq_preset">EQ Preset</string>
+    <string name="pipeline_eq_preset">Пресет эквалайзера</string>
 
-    <string name="pipeline_stereo_expand">Stereo Expand</string>
+    <string name="pipeline_stereo_expand">Расширение стерео</string>
 
-    <string name="pipeline_buffers">Buffers</string>
+    <string name="pipeline_buffers">Буферы</string>
 
-    <string name="pipeline_output_api">Output API</string>
+    <string name="pipeline_output_api">API вывода</string>
 
-    <string name="pipeline_device_name">Device Name</string>
+    <string name="pipeline_device_name">Название устройства</string>
 
 
 
-    <string name="shared_link">Shared link</string>
+    <string name="shared_link">Общая ссылка</string>
 
-    <string name="song_will_play_next">Song will play next</string>
+    <string name="song_will_play_next">Песня заиграет следующей</string>
 
-    <string name="song_added_to_queue">Song added to queue</string>
+    <string name="song_added_to_queue">Песня добавлена в очередь</string>
     <string name="song_added_to_playlist">Добавлено в плейлист</string>
     <string name="song_already_in_playlist">Уже в плейлисте</string>
     <plurals name="add_to_playlists_count">
@@ -1515,9 +1515,9 @@
     <string name="song_info_unavailable">Недоступно</string>
     <string name="song_info_error">Не удалось загрузить часть информации.</string>
     <string name="song_info_retry">Повторить</string>
-    <string name="no_audio_version">No audio version found for this video</string>
-    <string name="no_video_version">No video version found for this song</string>
-    <string name="version_switch_in_party">Everyone in Listen Together hears the same version</string>
+    <string name="no_audio_version">Аудиоверсия для этого клипа не найдена</string>
+    <string name="no_video_version">Клип для этой песни не найден</string>
+    <string name="version_switch_in_party">Все участники «Слушать вместе» слышат одну и ту же версию</string>
     <string name="opened_file">Открытый файл</string>
     <string name="folders">Папки</string>
     <string name="folder">Папка</string>
@@ -1818,4 +1818,20 @@
     <string name="connect_footer">Работает в одной сети Wi-Fi или Ethernet, через точку доступа этого телефона и через USB-модем. Сопряжённый ПК переподключается сам, даже после перезагрузки или смены IP-адреса.</string>
     <string name="connect_download_pc">Скачать BitChord для ПК</string>
     <string name="connect_download_pc_subtitle">Приложение для компьютера, бесплатно на GitHub</string>
+    <string name="spotify_import_language_preference">Предпочитаемый язык</string>
+    <string name="spotify_import_language_hint">например: панджаби, маратхи, корейский…</string>
+    <string name="audio_quality_low_detail">~64 кбит/с · минимальный размер загрузки</string>
+    <string name="audio_quality_medium_detail">Лучшее доступное · ~171 кбит/с Opus</string>
+    <string name="audio_quality_high_detail">JioSaavn до 320 кбит/с, резерв — YouTube</string>
+    <string name="audio_quality_lossless_detail">Ваши аддоны + JioSaavn, бит-в-бит, где доступно</string>
+    <string name="download_quality_standard_detail">~128 кбит/с Opus · больше треков на устройстве</string>
+    <string name="download_quality_high_detail">Лучшее доступное аудио; приоритет качества источника</string>
+    <string name="download_quality_lossless_detail">Бит-в-бит, если есть у источника, иначе лучший Opus</string>
+    <string name="output_pcm_16_bit">16-бит PCM</string>
+    <string name="output_pcm_32_bit_float">32-бит float</string>
+    <string name="playlist_privacy_private">Личный</string>
+    <string name="playlist_privacy_unlisted">По ссылке</string>
+    <string name="playlist_privacy_public">Открытый</string>
+    <string name="spotify_import_no_preference">Без предпочтений</string>
+    <string name="spotify_import_manual_other">Вручную / Другое</string>
 </resources>

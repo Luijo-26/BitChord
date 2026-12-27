@@ -1543,4 +1543,20 @@
     <string name="smart_track_buffering_subtitle">ذخیره موقت کل آهنگ برای جلوگیری از قطع پخش. فضای ذخیره‌سازی و داده بیشتری مصرف می‌کند</string>
     <string name="connect_download_pc">دانلود BitChord برای رایانه</string>
     <string name="connect_download_pc_subtitle">برنامهٔ دسکتاپ، رایگان در GitHub</string>
+    <string name="spotify_import_language_preference">ترجیح زبان</string>
+    <string name="spotify_import_language_hint">مثلاً پنجابی، مراتی، کره‌ای…</string>
+    <string name="audio_quality_low_detail">~64 kbps · کمترین حجم دانلود</string>
+    <string name="audio_quality_medium_detail">بهترین کیفیت موجود · ~171 kbps Opus</string>
+    <string name="audio_quality_high_detail">JioSaavn تا 320kbps، جایگزین YouTube</string>
+    <string name="audio_quality_lossless_detail">افزونه‌های شما + JioSaavn، دقیق بیت‌به‌بیت در صورت وجود</string>
+    <string name="download_quality_standard_detail">~128 kbps Opus · ذخیرهٔ آهنگ‌های بیشتر روی دستگاه</string>
+    <string name="download_quality_high_detail">بهترین صدای موجود؛ اولویت با کیفیت منبع</string>
+    <string name="download_quality_lossless_detail">دقیق بیت‌به‌بیت در صورت وجود در منبع، وگرنه بهترین Opus</string>
+    <string name="output_pcm_16_bit">PCM 16 بیتی</string>
+    <string name="output_pcm_32_bit_float">32 بیتی ممیز شناور</string>
+    <string name="playlist_privacy_private">خصوصی</string>
+    <string name="playlist_privacy_unlisted">فهرست‌نشده</string>
+    <string name="playlist_privacy_public">عمومی</string>
+    <string name="spotify_import_no_preference">بدون ترجیح</string>
+    <string name="spotify_import_manual_other">دستی / سایر</string>
 </resources>

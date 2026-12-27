@@ -302,7 +302,7 @@
     <string name="mood_work">Arbete</string>
     <string name="mood_work_line">Jämna instrumentala låtar för att få saker gjorda.</string>
     <string name="video_quality">Videokvalitet</string>
-    <string name="video_quality_auto">Auto</string>
+    <string name="video_quality_auto">Automatisk</string>
     <string name="mix_view_bars">%1$d takter</string>
     <string name="mix_view_one_bar">1 takt</string>
     <string name="mix_view_seconds">%1$d s</string>
@@ -318,7 +318,7 @@
     <string name="queue_add_all_to_playlist">Lägg till alla i spellista</string>
     <string name="home_chip_empty">Inget här för den här just nu.</string>
     <string name="library_search_in">Sök i %1$s</string>
-    <string name="library_search_no_matches">Inga resultat för \"%1$s\"</string>
+    <string name="library_search_no_matches">Inga resultat för “%1$s”</string>
     <string name="library_search_no_matches_hint">Prova att söka igen med en annan stavning eller ett annat sökord.</string>
     <string name="library_view_list">Listvy</string>
     <string name="library_view_grid">Rutnätsvy</string>
@@ -331,4 +331,10 @@
         <item quantity="one">%1$d objekt</item>
         <item quantity="other">%1$d objekt</item>
     </plurals>
+    <string name="connect_output_subtitle">BitChord för dator · Samma nätverk</string>
+    <string name="connect_output_playing_there">Spelar %1$s där</string>
+    <string name="santa_cap_play">Spela julmusik</string>
+    <string name="search_filter_all">Alla</string>
+    <string name="songs">Låtar</string>
+    <string name="videos">Videor</string>
 </resources>

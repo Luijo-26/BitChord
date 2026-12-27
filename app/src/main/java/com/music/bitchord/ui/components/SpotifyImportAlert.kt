@@ -220,8 +220,15 @@ fun SpotifyImportAlert(
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                             contentAlignment = Alignment.Center,
                         ) {
+                            val displayLabel = when (lang) {
+                                "English" -> stringResource(R.string.english)
+                                "Hindi" -> stringResource(R.string.hindi)
+                                "No Preference" -> stringResource(R.string.spotify_import_no_preference)
+                                "Manual / Other" -> stringResource(R.string.spotify_import_manual_other)
+                                else -> lang
+                            }
                             Text(
-                                text = lang,
+                                text = displayLabel,
                                 style = MaterialTheme.typography.labelLarge.copy(fontSize = 11.sp),
                                 color = if (selected) MaterialTheme.colorScheme.onPrimary
                                 else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -267,7 +274,7 @@ fun SpotifyImportAlert(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    text = option.label,
+                                    text = option.localizedLabel(),
                                     style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp),
                                     color = if (selected) MaterialTheme.colorScheme.onPrimary
                                     else MaterialTheme.colorScheme.onSurfaceVariant,

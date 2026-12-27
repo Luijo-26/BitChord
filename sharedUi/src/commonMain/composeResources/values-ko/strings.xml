@@ -307,7 +307,7 @@
     <string name="automix_overview_unavailable">예정된 Automix 전환 없음</string>
     <string name="home_chip_empty">지금은 여기에 아무것도 없어요.</string>
     <string name="library_search_in">%1$s에서 검색</string>
-    <string name="library_search_no_matches">\'%1$s\'에 대한 결과 없음</string>
+    <string name="library_search_no_matches">“%1$s”에 대한 결과 없음</string>
     <string name="library_search_no_matches_hint">다른 철자나 키워드로 다시 검색해 보세요.</string>
     <string name="library_view_list">목록 보기</string>
     <string name="library_view_grid">격자 보기</string>
@@ -319,4 +319,22 @@
     <plurals name="library_item_count">
         <item quantity="other">%1$d개 항목</item>
     </plurals>
+    <string name="connect_output_subtitle">데스크톱용 BitChord · 같은 네트워크</string>
+    <string name="connect_output_playing_there">거기서 %1$s 재생 중</string>
+    <string name="queue_shuffle">셔플</string>
+    <string name="queue_repeat">반복</string>
+    <string name="queue_automix">AutoMix</string>
+    <string name="queue_automix_on">AutoMix 켜짐</string>
+    <string name="queue_automix_off">AutoMix 꺼짐</string>
+    <string name="queue_continue_playing">계속 재생</string>
+    <string name="queue_from_source">%1$s에서</string>
+    <string name="queue_from_queue">대기열에서</string>
+    <string name="queue_from_autoplay">AutoPlay에서</string>
+    <string name="queue_from_autoplay_repeat_all">AutoPlay에서 (대기열 반복 중, AutoPlay 일시정지됨)</string>
+    <string name="queue_from_autoplay_repeat_one">AutoPlay에서 (트랙 반복 중, 비슷한 음악을 들으려면 건너뛰세요)</string>
+    <string name="queue_is_empty">대기열이 비어 있음</string>
+    <string name="santa_cap_play">크리스마스 음악 재생</string>
+    <string name="search_filter_all">전체</string>
+    <string name="songs">음악</string>
+    <string name="videos">동영상</string>
 </resources>

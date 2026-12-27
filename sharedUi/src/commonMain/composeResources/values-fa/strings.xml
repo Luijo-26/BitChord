@@ -331,4 +331,10 @@
         <item quantity="one">%1$d مورد</item>
         <item quantity="other">%1$d مورد</item>
     </plurals>
+    <string name="connect_output_subtitle">BitChord برای دسکتاپ · همان شبکه</string>
+    <string name="connect_output_playing_there">در حال پخش %1$s در آنجا</string>
+    <string name="santa_cap_play">پخش موسیقی کریسمس</string>
+    <string name="search_filter_all">همه</string>
+    <string name="songs">آهنگ‌ها</string>
+    <string name="videos">ویدیوها</string>
 </resources>

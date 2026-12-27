@@ -272,8 +272,8 @@
     <string name="skip_silence">Hoppa över tystnad</string>
     <string name="skip_silence_subtitle">Klipper bort luckor längre än en sekund</string>
     <string name="skip_silence_float_subtitle">Ej tillgängligt med 32-bitars flyttalsutgång</string>
-    <string name="smart_track_buffering">Smart track buffering</string>
-    <string name="smart_track_buffering_subtitle">Stores the full track temporarily to prevent playback interruptions. Uses extra storage and data</string>
+    <string name="smart_track_buffering">Smart spårbuffring</string>
+    <string name="smart_track_buffering_subtitle">Lagrar hela spåret tillfälligt för att förhindra avbrott i uppspelningen. Använder extra lagring och data</string>
     <string name="smart_version_alignment">Smart ljudjustering</string>
     <string name="smart_version_alignment_subtitle">Analyserar ljudvågformer för att matcha exakt motsvarande uppspelningsögonblick</string>
     <string name="equalizer">Equalizer</string>
@@ -502,7 +502,7 @@
     <string name="shuffle_on">Blanda på</string>
     <string name="shuffle_off">Blanda av</string>
     <string name="audio_pipeline">Ljudpipeline</string>
-    <string name="cast_dialog_title">Cast</string>
+    <string name="cast_dialog_title">Casta</string>
     <string name="cast_dialog_subtitle">Spela på en Chromecast eller Google Cast-högtalare</string>
     <string name="cast_searching">Letar efter enheter…</string>
     <string name="cast_searching_hint">Din telefon och mottagaren måste vara på samma Wi-Fi-nätverk.</string>
@@ -527,7 +527,7 @@
     <string name="pipeline_decoder_name">Avkodarnamn</string>
     <string name="pipeline_io_rate">I/O-hastighet</string>
     <string name="pipeline_type">Typ</string>
-    <string name="pipeline_cutoff">Cutoff</string>
+    <string name="pipeline_cutoff">Brytfrekvens</string>
     <string name="pipeline_quality">Kvalitet</string>
     <string name="pipeline_pcm_format">PCM-format</string>
     <string name="pipeline_eq_preset">EQ-förinställning</string>
@@ -1195,7 +1195,7 @@
 
     <string name="shelf_from_the_community">Från communityn</string>
 
-    <string name="shelf_youtube_charts">YouTube Charts</string>
+    <string name="shelf_youtube_charts">YouTube-topplistor</string>
 
     <string name="shelf_trending">Trendande</string>
 
@@ -1258,8 +1258,8 @@
     <string name="offline_liked_empty">Låtar du gillar på den här enheten visas här</string>
     <string name="saved_on_this_device">Sparad på den här enheten</string>
     <string name="spotify_import_empty_playlist">Inga låtar i den här spellistan</string>
-    <string name="spotify_import_language_preference" translatable="false">Language preference</string>
-    <string name="spotify_import_language_hint" translatable="false">e.g. Punjabi, Marathi, Korean…</string>
+    <string name="spotify_import_language_preference">Språkpreferens</string>
+    <string name="spotify_import_language_hint">t.ex. punjabi, marathi, koreanska…</string>
     <string name="spotify_library_subtitle">Dina Spotify-spellistor</string>
     <string name="onboarding_title">Miljontals låtar, streama på BitChord</string>
     <string name="onboarding_name_prompt">Vad ska vi kalla dig?</string>
@@ -1393,7 +1393,7 @@
     <string name="lyrics_share_video">Video</string>
     <string name="lyrics_share_image">Bild</string>
     <string name="lyrics_share_saving">Sparar…</string>
-    <string name="lyrics_share_gradient">Gradient</string>
+    <string name="lyrics_share_gradient">Toning</string>
     <string name="lyrics_share_show_logo">Visa BitChord-logotyp</string>
     <string name="sort_track_number">Spårnummer</string>
     <string name="automix_models_downloading">Laddar ner modeller (%1$d MB)… %2$d%%. Låtarna tonas över som vanligt tills det är klart.</string>
@@ -1639,4 +1639,18 @@
     <string name="connect_footer">Fungerar i samma Wi-Fi- eller Ethernet-nätverk, via telefonens surfzon och via USB-internetdelning. En parkopplad dator återansluter själv, även efter omstart eller byte av IP-adress.</string>
     <string name="connect_download_pc">Ladda ner BitChord för dator</string>
     <string name="connect_download_pc_subtitle">Datorappen, gratis på GitHub</string>
+    <string name="audio_quality_low_detail">~64 kbps · minsta nedladdning</string>
+    <string name="audio_quality_medium_detail">Bästa tillgängliga · ~171 kbps Opus</string>
+    <string name="audio_quality_high_detail">JioSaavn upp till 320 kbps, YouTube som reserv</string>
+    <string name="audio_quality_lossless_detail">Dina tillägg + JioSaavn, bitexakt där det finns</string>
+    <string name="download_quality_standard_detail">~128 kbps Opus · mer får plats på enheten</string>
+    <string name="download_quality_high_detail">Bästa tillgängliga ljud; källkvalitet först</string>
+    <string name="download_quality_lossless_detail">Bitexakt om en källa har det, annars bästa Opus</string>
+    <string name="output_pcm_16_bit">16-bitars PCM</string>
+    <string name="output_pcm_32_bit_float">32-bitars flyttal</string>
+    <string name="playlist_privacy_private">Privat</string>
+    <string name="playlist_privacy_unlisted">Olistad</string>
+    <string name="playlist_privacy_public">Offentlig</string>
+    <string name="spotify_import_no_preference">Ingen preferens</string>
+    <string name="spotify_import_manual_other">Manuell / Annat</string>
 </resources>

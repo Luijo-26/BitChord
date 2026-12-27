@@ -724,7 +724,7 @@ fun SettingsScreen(
                     },
                 )
                 SegmentedControl(
-                    options = OutputPcmMode.entries.map(OutputPcmMode::label),
+                    options = OutputPcmMode.entries.map { it.localizedLabel() },
                     selectedIndex = OutputPcmMode.entries.indexOf(outputPcmMode),
                     onSelect = { AppSettings.setOutputPcmMode(OutputPcmMode.entries[it]) },
                     modifier = Modifier.padding(start = TEXT_INSET, end = ROW_INSET, bottom = 14.dp),
@@ -2599,11 +2599,38 @@ private fun AudioQuality.localizedLabel(): String = stringResource(
 )
 
 @Composable
+private fun AudioQuality.localizedDetail(): String = stringResource(
+    when (this) {
+        AudioQuality.LOW -> R.string.audio_quality_low_detail
+        AudioQuality.MEDIUM -> R.string.audio_quality_medium_detail
+        AudioQuality.HIGH -> R.string.audio_quality_high_detail
+        AudioQuality.LOSSLESS -> R.string.audio_quality_lossless_detail
+    },
+)
+
+@Composable
 private fun DownloadQuality.localizedLabel(): String = stringResource(
     when (this) {
         DownloadQuality.STANDARD -> R.string.standard
         DownloadQuality.HIGH -> R.string.high
         DownloadQuality.LOSSLESS -> R.string.lossless
+    },
+)
+
+@Composable
+private fun DownloadQuality.localizedDetail(): String = stringResource(
+    when (this) {
+        DownloadQuality.STANDARD -> R.string.download_quality_standard_detail
+        DownloadQuality.HIGH -> R.string.download_quality_high_detail
+        DownloadQuality.LOSSLESS -> R.string.download_quality_lossless_detail
+    },
+)
+
+@Composable
+private fun OutputPcmMode.localizedLabel(): String = stringResource(
+    when (this) {
+        OutputPcmMode.PCM_16 -> R.string.output_pcm_16_bit
+        OutputPcmMode.FLOAT_32 -> R.string.output_pcm_32_bit_float
     },
 )
 
@@ -3499,7 +3526,7 @@ fun SettingsChoicePage(
                     options = AudioQuality.entries.reversed(),
                     selected = if (wifi) wifiQuality else cellularQuality,
                     label = { it.localizedLabel() },
-                    detail = { stringResource(R.string.quality_hourly, it.detail, it.hourly) },
+                    detail = { stringResource(R.string.quality_hourly, it.localizedDetail(), it.hourly) },
                     footer = stringResource(
                         R.string.audio_quality_connection,
                         stringResource(if (wifi) R.string.wifi else R.string.mobile_data).lowercase(Locale.getDefault()),
@@ -3522,7 +3549,7 @@ fun SettingsChoicePage(
                     options = DownloadQuality.entries.reversed(),
                     selected = selected,
                     label = { it.localizedLabel() },
-                    detail = { stringResource(R.string.quality_per_track, it.detail, it.perTrack) },
+                    detail = { stringResource(R.string.quality_per_track, it.localizedDetail(), it.perTrack) },
                     footer = stringResource(R.string.download_quality_dialog_subtitle),
                 ) { quality ->
                     AppSettings.setDownloadQuality(quality)
