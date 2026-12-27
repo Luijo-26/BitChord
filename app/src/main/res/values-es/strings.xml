@@ -740,8 +740,8 @@
     <string name="song_cache_limit_subtitle">Conserva el audio descargado para búsquedas instantáneas y nuevas reproducciones</string>
     <string name="replay_genres_enabled_subtitle">Consulta en MusicBrainz los géneros de un artista. Solo se envía el nombre del artista.</string>
     <string name="replay_genres_disabled_subtitle">El gráfico de géneros de Replay permanece oculto mientras esta opción está desactivada</string>
-    <string name="swipe_plays_next">Al deslizar una canción, se reproduce a continuación</string>
-    <string name="swipe_adds_to_queue">Cuando está desactivado, deslizar añade la canción al final de la cola</string>
+    <string name="swipe_plays_next">Desliza a la derecha para reproducir siguiente y a la izquierda para añadir a la cola</string>
+    <string name="swipe_adds_to_queue">Desliza a la derecha para añadir a la cola y a la izquierda para reproducir siguiente</string>
     <string name="import_backup_warning">Esto reemplaza los ajustes y el historial de reproducción de este dispositivo con el contenido del archivo. Exporta primero los datos actuales si quieres conservarlos.</string>
     <string name="youtube_music_account">Cuenta de YouTube Music</string>
     <string name="tap_to_sign_in_google">Toca para iniciar sesión con Google</string>

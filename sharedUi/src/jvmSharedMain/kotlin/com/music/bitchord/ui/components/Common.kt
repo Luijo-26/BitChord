@@ -280,7 +280,7 @@ fun SongRow(
      * silently tick a checkbox.
      */
     onMore: (() -> Unit)? = null,
-    onSwipeToQueue: (() -> Unit)? = null,
+    onSwipeToQueue: ((SongSwipeAction) -> Unit)? = null,
     /**
      * What the row paints over the swipe reveal as it slides back.
      *
@@ -359,15 +359,35 @@ fun SongRow(
     }
 }
 
+/** Queue action triggered by swiping a track row horizontally. */
+enum class SongSwipeAction {
+    ADD_TO_QUEUE,
+    PLAY_NEXT,
+}
+
+/**
+ * Maps a directional swipe ([startToEnd] = right swipe in LTR, left swipe in RTL)
+ * to its queue action. By default, Start->End adds to queue and End->Start plays next;
+ * enabling [swipeToPlayNext] swaps the two directions.
+ */
+fun resolveSongSwipeAction(
+    startToEnd: Boolean,
+    swipeToPlayNext: Boolean,
+): SongSwipeAction = when {
+    startToEnd -> if (swipeToPlayNext) SongSwipeAction.PLAY_NEXT else SongSwipeAction.ADD_TO_QUEUE
+    else -> if (swipeToPlayNext) SongSwipeAction.ADD_TO_QUEUE else SongSwipeAction.PLAY_NEXT
+}
+
 /**
  * Wraps content with a swipe gesture revealing [QueueSwipeBackground] that
- * triggers [onSwipeToQueue] when swiped past 45% of width and snaps back.
+ * triggers [onSwipeToQueue] with the direction's [SongSwipeAction] when swiped
+ * past 45% of width and snaps back.
  * If [onSwipeToQueue] is null, renders [content] directly.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SwipeToQueueBox(
-    onSwipeToQueue: (() -> Unit)?,
+    onSwipeToQueue: ((SongSwipeAction) -> Unit)?,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -381,6 +401,8 @@ fun SwipeToQueueBox(
     var boxWidth by remember { mutableFloatStateOf(0f) }
 
     val currentOnSwipeToQueue by rememberUpdatedState(onSwipeToQueue)
+    val swipeToPlayNext by AppUi.host.swipeToPlayNext.collectAsStateWithLifecycle()
+    val currentSwipeToPlayNext by rememberUpdatedState(swipeToPlayNext)
 
     val swipeState = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
@@ -388,8 +410,12 @@ fun SwipeToQueueBox(
                 val offset = try { swipeStateHolder.value?.requireOffset() ?: 0f } catch (e: Exception) { 0f }
                 // Only queue if the physical drag reached half the box width, ignoring short accidental flings.
                 if (abs(offset) >= boxWidth * 0.45f) {
+                    val action = resolveSongSwipeAction(
+                        startToEnd = value == SwipeToDismissBoxValue.StartToEnd,
+                        swipeToPlayNext = currentSwipeToPlayNext,
+                    )
                     haptics.play(Haptic.Select)
-                    currentOnSwipeToQueue?.invoke()
+                    currentOnSwipeToQueue?.invoke(action)
                 }
             }
             false // never actually dismiss; snap back
@@ -398,10 +424,10 @@ fun SwipeToQueueBox(
     )
     swipeStateHolder.value = swipeState
 
-    // The row reveals "Queue" from the first pixel of the drag, but it only
+    // The row reveals the queue action from the first pixel of the drag, but it only
     // *commits* past 45% of the width — so without this the label is a promise
     // the finger can't check. One light tick at the crossing is the whole point:
-    // let go now and it queues.
+    // let go now and it triggers.
     LaunchedEffect(swipeState, boxWidth) {
         if (boxWidth <= 0f) return@LaunchedEffect
         val armAt = boxWidth * 0.45f
@@ -435,6 +461,8 @@ fun SwipeToQueueBox(
 @Composable
 private fun QueueSwipeBackground(swipeState: SwipeToDismissBoxState) {
     val playNext by AppUi.host.swipeToPlayNext.collectAsStateWithLifecycle()
+    val startAction = resolveSongSwipeAction(startToEnd = true, swipeToPlayNext = playNext)
+    val endAction = resolveSongSwipeAction(startToEnd = false, swipeToPlayNext = playNext)
     Row(
         modifier = Modifier
             .fillMaxSize()
@@ -455,8 +483,8 @@ private fun QueueSwipeBackground(swipeState: SwipeToDismissBoxState) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        QueueSwipeLabel(playNext)
-        QueueSwipeLabel(playNext)
+        QueueSwipeLabel(playNext = startAction == SongSwipeAction.PLAY_NEXT)
+        QueueSwipeLabel(playNext = endAction == SongSwipeAction.PLAY_NEXT)
     }
 }
 

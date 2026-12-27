@@ -3,6 +3,7 @@ package com.music.bitchord.ui.screens
 import com.music.bitchord.ui.components.trackArtSize
 import androidx.compose.ui.layout.ContentScale
 import com.music.bitchord.data.model.toSong
+import com.music.bitchord.ui.components.SongSwipeAction
 import com.music.bitchord.ui.components.SwipeToQueueBox
 import com.music.bitchord.ui.components.contextClick
 import androidx.compose.ui.unit.Dp
@@ -106,7 +107,7 @@ fun SearchScreen(
     onFocusHandled: () -> Unit,
     onSongClick: (List<Song>, Int) -> Unit,
     onSongLongPress: (Song) -> Unit,
-    onSongSwipe: (Song) -> Unit,
+    onSongSwipe: (Song, SongSwipeAction) -> Unit,
     onTopResultPlay: (Song) -> Unit,
     onTopResultPlaylist: (Song) -> Unit,
     onBrowseClick: (BrowseItem) -> Unit,
@@ -334,7 +335,7 @@ fun SearchScreen(
                     if (filter == SearchFilter.ALL && topResult != null) {
                         item(key = "search:top-result:${topResult.song.videoId}") {
                             SwipeToQueueBox(
-                                onSwipeToQueue = { onSongSwipe(topResult.song) },
+                                onSwipeToQueue = { action -> onSongSwipe(topResult.song, action) },
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 TopResultCard(
@@ -380,7 +381,7 @@ fun SearchScreen(
                                         onSongClick(tracks, tracks.indexOf(row.song).coerceAtLeast(0))
                                     },
                                     onLongPress = { onSongLongPress(row.song) },
-                                    onSwipeToQueue = { onSongSwipe(row.song) },
+                                    onSwipeToQueue = { action -> onSongSwipe(row.song, action) },
                                     isCurrent = isCurrentRow(row.song),
                                     isPlaying = isPlaying && isCurrentRow(row.song),
                                     searchPlayingStyle = true,
@@ -444,7 +445,7 @@ private fun LazyListScope.librarySearchResults(
     isPlaying: Boolean,
     onSongClick: (List<Song>, Int) -> Unit,
     onSongLongPress: (Song) -> Unit,
-    onSongSwipe: (Song) -> Unit,
+    onSongSwipe: (Song, SongSwipeAction) -> Unit,
     isBlocked: (Song) -> Boolean,
     onBlockedSongClick: (Song) -> Unit,
 ) {
@@ -489,7 +490,7 @@ private fun LazyListScope.librarySearchResults(
                         }
                     },
                     onLongPress = { onSongLongPress(song) },
-                    onSwipeToQueue = { if (blocked) onBlockedSongClick(song) else onSongSwipe(song) },
+                    onSwipeToQueue = { action -> if (blocked) onBlockedSongClick(song) else onSongSwipe(song, action) },
                     isCurrent = isCurrentRow(song),
                     isPlaying = isPlaying && isCurrentRow(song),
                     searchPlayingStyle = true,
@@ -691,7 +692,7 @@ private fun LazyListScope.searchTypeaheadDropdown(
     typeaheadResults: List<SearchResult>,
     onSongClick: (Song) -> Unit,
     onSongLongPress: ((Song) -> Unit)?,
-    onSongSwipe: (Song) -> Unit,
+    onSongSwipe: (Song, SongSwipeAction) -> Unit,
     onBrowseClick: (BrowseItem) -> Unit,
     currentSong: Song?,
     isPlaying: Boolean,
@@ -719,7 +720,7 @@ private fun LazyListScope.searchTypeaheadDropdown(
                 song = result.song,
                 onClick = { onSongClick(result.song) },
                 onLongPress = onSongLongPress?.let { { it(result.song) } },
-                onSwipeToQueue = { onSongSwipe(result.song) },
+                onSwipeToQueue = { action -> onSongSwipe(result.song, action) },
                 isCurrent = isCurrentRow(result.song),
                 isPlaying = isPlaying && isCurrentRow(result.song),
             )
@@ -731,7 +732,7 @@ private fun LazyListScope.searchTypeaheadDropdown(
                 song = result.song,
                 onClick = { onSongClick(result.song) },
                 onLongPress = onSongLongPress?.let { { it(result.song) } },
-                onSwipeToQueue = { onSongSwipe(result.song) },
+                onSwipeToQueue = { action -> onSongSwipe(result.song, action) },
                 isCurrent = isCurrentRow(result.song),
                 isPlaying = isPlaying && isCurrentRow(result.song),
             )
@@ -748,7 +749,7 @@ private fun TypeaheadSongRow(
     song: Song,
     onClick: () -> Unit,
     onLongPress: (() -> Unit)? = null,
-    onSwipeToQueue: () -> Unit,
+    onSwipeToQueue: (SongSwipeAction) -> Unit,
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
 ) {
@@ -814,7 +815,7 @@ private fun LazyListScope.recentSearches(
     onSongLongPress: (Song) -> Unit,
     onRemove: (String) -> Unit,
     onClear: () -> Unit,
-    onSongSwipe: (Song) -> Unit,
+    onSongSwipe: (Song, SongSwipeAction) -> Unit,
 ) {
     item(key = "recent:header") {
         Row(
@@ -852,7 +853,7 @@ private fun LazyListScope.recentSearches(
             onClick = { onClick(entity) },
             onLongPress = song?.let { { onSongLongPress(it) } },
             onRemove = { onRemove(entity.id) },
-            onSwipeToQueue = song?.let { { onSongSwipe(it) } },
+            onSwipeToQueue = song?.let { s -> { action -> onSongSwipe(s, action) } },
         )
     }
 }
@@ -943,7 +944,7 @@ private fun RecentSearchEntityRow(
     onClick: () -> Unit,
     onLongPress: (() -> Unit)?,
     onRemove: () -> Unit,
-    onSwipeToQueue: (() -> Unit)? = null,
+    onSwipeToQueue: ((SongSwipeAction) -> Unit)? = null,
 ) {
     SwipeToQueueBox(
         onSwipeToQueue = onSwipeToQueue,

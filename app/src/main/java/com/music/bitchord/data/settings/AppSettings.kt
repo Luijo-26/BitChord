@@ -604,7 +604,10 @@ object AppSettings {
 
     val showQueueHistory = MutableStateFlow(false)
 
-    /** Swiping a song row plays it next instead of adding it to the end of the queue. */
+    /**
+     * When true, swiping Start→End on a song row plays it next and End→Start adds it to the queue
+     * (swapping the default directions).
+     */
     val swipeToPlayNext = MutableStateFlow(false)
 
     /** Once a song has been suggested or played this session, AutoPlay won't offer it again. */

@@ -19,6 +19,7 @@ import com.music.bitchord.data.model.playingRowMatcher
 import com.music.bitchord.ui.components.MessageState
 import com.music.bitchord.ui.components.ROW_DIVIDER_INSET
 import com.music.bitchord.ui.components.SongRow
+import com.music.bitchord.ui.components.SongSwipeAction
 import com.music.bitchord.ui.components.songListSkeleton
 
 /**
@@ -38,7 +39,7 @@ fun HistoryScreen(
     listState: LazyListState,
     onSongClick: (List<Song>, Int) -> Unit,
     onSongLongPress: (Song) -> Unit,
-    onSongSwipe: (Song) -> Unit,
+    onSongSwipe: (Song, SongSwipeAction) -> Unit,
     onRetry: () -> Unit,
     contentPadding: PaddingValues,
     currentSong: Song? = null,
@@ -72,7 +73,7 @@ fun HistoryScreen(
                         song = song,
                         onClick = { onSongClick(songs, index) },
                         onLongPress = { onSongLongPress(song) },
-                        onSwipeToQueue = { onSongSwipe(song) },
+                        onSwipeToQueue = { action -> onSongSwipe(song, action) },
                         isCurrent = isCurrentRow(song),
                         isPlaying = isCurrentRow(song) && isPlaying,
                         searchPlayingStyle = true,

@@ -87,6 +87,7 @@ import com.music.bitchord.ui.components.PAGE_GUTTER
 import com.music.bitchord.ui.components.ROW_DIVIDER_INSET
 import com.music.bitchord.ui.components.SearchPlayingBars
 import com.music.bitchord.ui.components.SongRow
+import com.music.bitchord.ui.components.SongSwipeAction
 import com.music.bitchord.ui.components.longPressMenuClickable
 import com.music.bitchord.ui.components.rememberRemoteArtworkUrl
 import com.music.bitchord.ui.components.thumbnailBorder
@@ -267,7 +268,7 @@ internal fun LazyListScope.localFolderItems(
     isPlaying: Boolean,
     onSongClick: (List<Song>, Int) -> Unit,
     onSongLongPress: (Song) -> Unit,
-    onSongSwipe: (Song) -> Unit,
+    onSongSwipe: (Song, SongSwipeAction) -> Unit,
 ) {
     val tabs = folder.tabs
     item(key = "folder-tabs") {
@@ -358,7 +359,7 @@ internal fun LazyListScope.localFolderItems(
                     onClick = { songClick(index) },
                     onLongPress = { songHold(song) },
                     onMore = { onSongLongPress(song) },
-                    onSwipeToQueue = { onSongSwipe(song) },
+                    onSwipeToQueue = { action -> onSongSwipe(song, action) },
                     trailing = folder.onDownload?.let { download ->
                         { RowDownloadButton(song, palette) { download(listOf(song)) } }
                     },

@@ -176,6 +176,7 @@ import com.music.bitchord.ui.components.AccountProfileSelector
 import com.music.bitchord.ui.components.DacVolumeHud
 import com.music.bitchord.ui.components.DacVolumeKeys
 import com.music.bitchord.ui.components.LocalPlayingBarsMotion
+import com.music.bitchord.ui.components.SongSwipeAction
 import com.music.bitchord.ui.components.handleDacVolumeKey
 import com.music.bitchord.ui.components.VolumeHud
 import com.music.bitchord.ui.navigation.AppDestination
@@ -2007,8 +2008,11 @@ private fun BitChordApp(
             }
         }
     }
-    val onSongSwipe: (Song) -> Unit = { song ->
-        if (AppSettings.swipeToPlayNext.value) playNext(song) else addToQueue(song)
+    val onSongSwipe: (Song, SongSwipeAction) -> Unit = { song, action ->
+        when (action) {
+            SongSwipeAction.PLAY_NEXT -> playNext(song)
+            SongSwipeAction.ADD_TO_QUEUE -> addToQueue(song)
+        }
     }
 
     /**
@@ -3601,7 +3605,7 @@ private fun BitChordApp(
                                     // the service, which then owns continuation loading.
                                     onSongClick = ::playDetailSongs,
                                     onSongLongPress = { openSongMenu(withAlbum(it)) },
-                                    onSongSwipe = { onSongSwipe(withAlbum(it)) },
+                                    onSongSwipe = { song, action -> onSongSwipe(withAlbum(song), action) },
                                     onPlay = { songs ->
                                         if (songs.isNotEmpty()) {
                                             // Play is the release in order, so a shuffle left on

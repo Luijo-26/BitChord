@@ -14,7 +14,10 @@ import kotlinx.coroutines.flow.StateFlow
  * either way. Installed once at start, beside [com.music.bitchord.ui.player.PlayerPlatform].
  */
 interface AppUiHost {
-    /** A swipe on a track row plays it next rather than adding it to the end of the queue. */
+    /**
+     * When true, swiping Start→End on a track row plays it next and End→Start adds it to the queue
+     * (swapping the default directions).
+     */
     val swipeToPlayNext: StateFlow<Boolean>
 
     /** Playlist browse ids pinned to the front of the Library's Playlists shelf, in pin order. */
