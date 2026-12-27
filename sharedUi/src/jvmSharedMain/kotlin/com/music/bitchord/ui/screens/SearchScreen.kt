@@ -419,9 +419,11 @@ fun SearchFilter.localizedLabel(): String = stringResource(
     when (this) {
         SearchFilter.ALL -> Res.string.search_filter_all
         SearchFilter.SONGS -> Res.string.songs
+        SearchFilter.VIDEOS -> Res.string.videos
         SearchFilter.ALBUMS -> Res.string.albums
         SearchFilter.ARTISTS -> Res.string.artists
         SearchFilter.PLAYLISTS -> Res.string.playlists
+        SearchFilter.LIBRARY -> Res.string.library
     },
 )
 

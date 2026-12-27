@@ -335,4 +335,5 @@
     <string name="automix_overview_unavailable">Chưa có đoạn chuyển Automix sắp tới</string>
     <string name="search_filter_all">Tất cả</string>
     <string name="songs">Bài hát</string>
+    <string name="videos">Video</string>
 </resources>

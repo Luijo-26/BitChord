@@ -336,4 +336,5 @@
     <string name="automix_overview_unavailable">Yaklaşan Automix geçişi yok</string>
     <string name="search_filter_all">Tümü</string>
     <string name="songs">Şarkılar</string>
+    <string name="videos">Videolar</string>
 </resources>

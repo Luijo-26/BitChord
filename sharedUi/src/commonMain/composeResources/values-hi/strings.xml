@@ -336,4 +336,5 @@
     <string name="automix_overview_unavailable">आगे कोई Automix ट्रांज़िशन नहीं है</string>
     <string name="search_filter_all">सभी</string>
     <string name="songs">गाने</string>
+    <string name="videos">वीडियो</string>
 </resources>
